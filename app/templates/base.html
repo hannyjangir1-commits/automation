@@ -5,17 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}Venturelume — Light the path from idea to startup.{% endblock %}</title>
-  <link rel="stylesheet" href="/static/css/venturelume.css">
+  <link rel="stylesheet" href="/static/css/venturelume.css?v=20261210-2">
   <script src="/static/vendor/htmx.min.js" nonce="{{ csp_nonce }}" defer></script>
-  <script src="/static/js/venturelume.js" nonce="{{ csp_nonce }}" defer></script>
+  <script src="/static/js/venturelume.js?v=20261210-2" nonce="{{ csp_nonce }}" defer></script>
 </head>
-<body>
+<body class="{{ 'landing-surface' if is_landing else '' }}">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <header class="site-header">
+  <header class="site-header {{ 'site-header--landing' if is_landing else '' }}">
     <div class="container nav-row">
       <a href="/" class="brand" aria-label="Venturelume home">
-        <span class="brand-mark" aria-hidden="true"><span></span></span>
-        <span>Venturelume</span>
+        <span class="brand-compass" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M14 1.5L16.5 11.5L26.5 14L16.5 16.5L14 26.5L11.5 16.5L1.5 14L11.5 11.5L14 1.5Z" fill="currentColor"/>
+            <path d="M14 5.5V8.5M14 19.5V22.5M5.5 14H8.5M19.5 14H22.5" stroke="#c29548" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="14" cy="14" r="2.2" fill="#c29548"/>
+          </svg>
+        </span>
+        <span class="brand-wordmark">Venturelume</span>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
         {% if user %}
@@ -30,30 +36,27 @@
               <a href="/guide?reopen=1">Open product tour</a>
             </div>
           </details>
-          <form method="post" action="/auth/signout" style="display:inline;">
+          <form method="post" action="/auth/signout" class="nav-inline-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn btn-sm">Sign out</button>
           </form>
         {% else %}
-          <a href="/#how-it-works" class="nav-link nav-landing-link">How it works</a>
-          <a href="/#modules" class="nav-link nav-landing-link">Modules</a>
-          <a href="/#for-students" class="nav-link nav-landing-link">For Students</a>
-          <a href="/#about" class="nav-link nav-landing-link">About</a>
+          <a href="/#workflow" class="nav-link nav-workflow-link">Explore the workflow</a>
           <a href="/auth/signin" class="nav-link">Sign in</a>
-          <a href="/auth/signup" class="btn btn-primary btn-sm">Get Started</a>
+          <a href="/auth/signup" class="btn btn-pine btn-sm">Start planning</a>
         {% endif %}
-        <form method="post" action="/theme" style="display:inline;">
+        <form method="post" action="/theme" class="nav-inline-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="theme" value="{{ 'light' if theme == 'dark' else 'dark' }}">
           <input type="hidden" name="next_url" value="{{ request.url.path }}">
           <button
             type="submit"
-            class="btn btn-sm"
-            aria-label="Toggle color theme"
+            class="theme-toggle-btn"
+            aria-label="Switch to {{ 'light' if theme == 'dark' else 'dark' }} mode"
+            aria-pressed="{{ 'true' if theme == 'dark' else 'false' }}"
             title="Switch to {{ 'light' if theme == 'dark' else 'dark' }} mode"
           >
-            <span class="theme-icon" aria-hidden="true">{{ "☼" if theme == "dark" else "☾" }}</span>
-            <span class="theme-switch" aria-hidden="true"><span></span></span>
+            <span class="theme-toggle-icon" aria-hidden="true">{{ "☀" if theme == "dark" else "☾" }}</span>
           </button>
         </form>
       </nav>
@@ -65,7 +68,7 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+    <div class="container footer-row">
       <span><strong>Venturelume</strong> — Light the path from idea to startup.</span>
       <span>Built for technical students • English v1</span>
     </div>

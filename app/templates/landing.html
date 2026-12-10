@@ -1,65 +1,425 @@
 {% extends "base.html" %}
-{% block title %}Venturelume — Light the path from idea to startup.{% endblock %}
+{% block title %}Venturelume — Turn your technical idea into a startup plan.{% endblock %}
 {% block content %}
-<section class="landing-hero">
-  <div class="container landing-hero-grid">
-    <div class="hero-copy reveal">
-      <p class="eyebrow">For technical students and builders</p>
-      <h1>Light the path from <span>idea to startup.</span></h1>
-      <p class="hero-lede">From technical idea to startup direction.</p>
-      <p class="hero-description">Venturelume helps technical students turn software ideas into real startup plans—through focused questions, research, and structured, actionable guidance.</p>
-      <div class="hero-actions">
-        <a href="{{ '/chat' if user else '/auth/signup' }}" class="btn btn-primary btn-large">{{ 'Open Your Workspace' if user else 'Get Started Free' }} <span aria-hidden="true">→</span></a>
-        <a href="#how-it-works" class="btn btn-ghost btn-large"><span class="play-dot" aria-hidden="true">▶</span> See How It Works</a>
+<section class="vl-hero">
+  <div class="container vl-hero-grid">
+    <div class="vl-hero-copy">
+      <h1>
+        Turn your technical idea into a
+        <span class="vl-hero-accent">
+          startup plan.
+          <svg class="vl-brass-arc" viewBox="0 0 260 18" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4 13.5C72 3.5 178 2.5 256 8.5" stroke="#c29548" stroke-width="3.2" stroke-linecap="round"/>
+          </svg>
+        </span>
+      </h1>
+      <p class="vl-hero-narrative">
+        A guided workspace for technical students to explore an idea, validate it with real
+        evidence, shape an MVP, and plan what to do next.
+      </p>
+      <div class="vl-hero-actions">
+        <a href="{{ '/chat' if user else '/auth/signup' }}" class="btn btn-pine btn-large">
+          {{ 'Open workspace' if user else 'Start planning' }}
+          <span aria-hidden="true">→</span>
+        </a>
       </div>
     </div>
-    <div class="hero-visual reveal">
-      <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-dot"></div>
-      <div class="compass"><span class="compass-needle"></span><span class="compass-center"></span></div>
-      <div class="hero-chat-card">
-        <div class="chat-card-top"><span class="mini-brand"><span></span></span><strong>Venturelume Assistant</strong><span class="idea-pill">Idea → Plan</span></div>
-        <div class="preview-message user-preview">I have a project idea: a tool that helps students prepare for technical interviews. Can this be a startup?</div>
-        <div class="preview-message assistant-preview"><span class="mini-brand"><span></span></span><div>Yes—it has startup potential. Let’s validate the problem, understand the market, define an MVP, and build a plan.<br><br>Shall we start with a few focused questions?</div></div>
-        <div class="preview-actions"><span class="preview-button primary">✓ Yes, ask me questions</span><span class="preview-button">Show the 5-step process</span></div>
+
+    <div class="vl-preview-stack" aria-label="Venturelume guided workspace preview for a campus study-space finder">
+      <div class="vl-preview-backer" aria-hidden="true"></div>
+      <div class="vl-preview-window">
+        <aside class="vl-preview-sidebar" aria-label="Sample workspace navigation">
+          <div class="vl-preview-brand">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+              <path d="M12 2L14 10L22 12L14 14L12 22L10 14L2 12L10 10L12 2Z" fill="#e6dcc6"/>
+            </svg>
+            <span>Venturelume</span>
+          </div>
+          <ul class="vl-preview-nav">
+            <li class="is-active">
+              <span class="vl-preview-nav-dot" aria-hidden="true"></span>
+              <span>Study-Space Finder</span>
+            </li>
+            <li><span>Market evidence</span></li>
+            <li><span>MVP scope</span></li>
+            <li><span>Execution roadmap</span></li>
+          </ul>
+          <div class="vl-preview-nav-footer">My projects</div>
+        </aside>
+
+        <div class="vl-preview-main">
+          <div class="vl-preview-head">
+            <span class="vl-preview-head-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#c29548" stroke-width="1.7">
+                <path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6A2.5 2.5 0 0 1 16.5 15H10l-4.2 3.5V15H7.5A2.5 2.5 0 0 1 5 12.5v-6Z"/>
+                <path d="M8.5 8.8h7M8.5 11.4h4.5" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <div>
+              <h2>Campus Study-Space Finder</h2>
+              <p>A short, guided conversation to turn your idea into an actionable plan.</p>
+            </div>
+          </div>
+
+          <div class="vl-preview-chat">
+            <div class="vl-chat-row">
+              <span class="vl-chat-badge" aria-hidden="true">✦</span>
+              <div class="vl-bubble vl-bubble--ai">
+                Great! To get started, what’s your idea?
+              </div>
+            </div>
+            <div class="vl-chat-row vl-chat-row--user">
+              <div class="vl-bubble vl-bubble--user">
+                A campus tool that helps students find available study spaces in real time.
+              </div>
+              <span class="vl-user-badge" aria-hidden="true">●</span>
+            </div>
+            <div class="vl-chat-row">
+              <span class="vl-chat-badge" aria-hidden="true">✦</span>
+              <div class="vl-bubble vl-bubble--ai">
+                Nice — a clear and useful problem. I’ll help you validate the opportunity, define a
+                focused MVP, and map your next steps.
+              </div>
+            </div>
+          </div>
+
+          <p class="vl-preview-plan-label">Here’s your plan from this conversation:</p>
+          <div class="vl-preview-plan-grid">
+            <a href="#scene-evidence" class="vl-mini-plan-card">
+              <span class="vl-mini-icon" aria-hidden="true">▥</span>
+              <strong>Market evidence <span>›</span></strong>
+              <small>What students need, existing options, and the opportunity.</small>
+            </a>
+            <a href="#scene-plan" class="vl-mini-plan-card">
+              <span class="vl-mini-icon" aria-hidden="true">◇</span>
+              <strong>MVP scope <span>›</span></strong>
+              <small>A focused first version with core features.</small>
+            </a>
+            <a href="#modules" class="vl-mini-plan-card">
+              <span class="vl-mini-icon" aria-hidden="true">⚑</span>
+              <strong>Execution roadmap <span>›</span></strong>
+              <small>The key steps from now to a viable launch.</small>
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 </section>
 
-<section id="how-it-works" class="workflow-section">
-  <div class="container"><h2 class="section-title reveal">A clear 5-step workflow from idea to plan</h2>
-    <div class="workflow-track reveal">
-      <div class="workflow-step active"><span>↗</span><strong>1. Idea</strong><small>Start with your software idea.</small></div><i>›</i>
-      <div class="workflow-step"><span>?</span><strong>2. Questions</strong><small>Clarify the problem, users, and goals.</small></div><i>›</i>
-      <div class="workflow-step"><span>▥</span><strong>3. Research</strong><small>Get relevant market and competitor insights.</small></div><i>›</i>
-      <div class="workflow-step"><span>▱</span><strong>4. Modules</strong><small>Generate key startup plans in focused modules.</small></div><i>›</i>
-      <div class="workflow-step amber"><span>⚑</span><strong>5. Roadmap</strong><small>Turn insights into a clear next step.</small></div>
+<section id="workflow" class="vl-workflow-band" aria-labelledby="workflow-kicker">
+  <div class="container">
+    <div class="vl-section-kicker" id="workflow-kicker">
+      <span class="vl-kicker-line" aria-hidden="true"></span>
+      <span>THE VENTURELUME WORKFLOW</span>
+      <span class="vl-kicker-line" aria-hidden="true"></span>
+    </div>
+
+    <div class="vl-workflow-steps">
+      <article class="vl-workflow-step">
+        <span class="vl-step-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6A2.5 2.5 0 0 1 16.5 15H10l-4.2 3.5V15H7.5A2.5 2.5 0 0 1 5 12.5v-6Z"/>
+            <path d="M8.5 8.8h7M8.5 11.4h4.5" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <div>
+          <h3>Describe your idea</h3>
+          <p>Share your technical idea in a short conversation and define the problem, users, and value.</p>
+        </div>
+      </article>
+
+      <span class="vl-step-arrow" aria-hidden="true">→</span>
+
+      <article class="vl-workflow-step">
+        <span class="vl-step-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M6 19v-5M12 19V9M18 19V5" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <div>
+          <h3>Review the evidence</h3>
+          <p>See relevant market evidence, user needs, and existing solutions to check the opportunity.</p>
+        </div>
+      </article>
+
+      <span class="vl-step-arrow" aria-hidden="true">→</span>
+
+      <article class="vl-workflow-step">
+        <span class="vl-step-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7">
+            <circle cx="6" cy="18" r="2.2"/>
+            <circle cx="18" cy="6" r="2.2"/>
+            <path d="M7.8 16.5C10.5 13.5 12 13 14.5 11c1.2-.9 2-1.8 2.4-3.1" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <div>
+          <h3>Plan the next step</h3>
+          <p>Turn what you’ve learned into an MVP scope and a clear, practical roadmap to move forward.</p>
+        </div>
+      </article>
     </div>
   </div>
 </section>
 
-<section id="modules" class="modules-section">
-  <div class="container modules-layout">
-    <div class="modules-intro reveal"><h2>Explore the startup modules</h2><p>Turn your idea into a complete, structured startup plan. Each module focuses on a key part of the journey.</p></div>
-    <div class="module-browser reveal"><div class="module-list" role="tablist" aria-label="Module previews">
-      <button class="module-tab active" role="tab" aria-selected="true" data-module-key="idea">⌁ <span>Startup Idea</span></button>
-      <button class="module-tab" role="tab" aria-selected="false" data-module-key="market">▥ <span>Market Analysis</span></button>
-      <button class="module-tab" role="tab" aria-selected="false" data-module-key="mvp">◇ <span>MVP Scope</span></button>
-      <button class="module-tab" role="tab" aria-selected="false" data-module-key="tech">▱ <span>Technology Stack</span></button>
-      <button class="module-tab" role="tab" aria-selected="false" data-module-key="roadmap">⚑ <span>Execution Roadmap</span></button>
-    </div><div class="module-preview" id="module-preview" data-module-key="idea"><div class="module-preview-head"><div><h3 data-preview-title>Startup Idea</h3><p data-preview-description>Define and refine your startup concept with clarity.</p></div><span data-preview-count>Module 1 / 5</span></div><div class="module-flow"><div><small>Your idea</small><p data-preview-input>A platform that helps students prepare for technical interviews with personalized practice.</p></div><b>→</b><div class="output-card"><small>Output (example)</small><p data-preview-output>✓ Clear problem and target users<br>✓ Refined solution and key value<br>✓ Initial positioning for the market</p></div></div><div class="carousel-dots"><button type="button" data-module-prev aria-label="Previous module">‹</button><span class="active"></span><span></span><span></span><span></span><button type="button" data-module-next aria-label="Next module">›</button></div></div></div>
-    <aside class="module-benefits reveal"><div class="benefit"><span>▱</span><div><h3>Built for technical minds</h3><p>Business concepts are translated into simple language, so you can focus on decisions, not jargon.</p></div></div><div class="benefit"><span>☷</span><div><h3>You stay in control</h3><p>See the assumptions behind each recommendation, check the evidence, keep multiple versions, and manually regenerate any module.</p></div></div></aside>
+<section class="vl-walkthrough" aria-labelledby="walkthrough-heading">
+  <div class="container">
+    <div class="vl-walkthrough-header">
+      <h2 id="walkthrough-heading">Follow one campus project from prompt to plan</h2>
+      <p>Scroll through three stages of a sample campus study-space finder.</p>
+    </div>
+
+    <div class="vl-scenes">
+      <article id="scene-describe" class="vl-scene" data-scroll-scene>
+        <div class="vl-scene-copy">
+          <span class="vl-scene-num">01 · Describe the idea</span>
+          <h3>Clarify who needs it and why</h3>
+          <p>
+            Venturelume asks a focused set of questions—and lets you draft an answer for review if
+            you’re stuck—so your technical project becomes a grounded problem statement.
+          </p>
+        </div>
+        <div class="vl-scene-card">
+          <div class="vl-scene-card-head">
+            <strong>Sample project: Campus Study-Space Finder</strong>
+            <span class="badge badge-brass">Fictional example</span>
+          </div>
+          <dl class="vl-fact-list">
+            <div>
+              <dt>Concept</dt>
+              <dd>Real-time map of open library desks, quiet zones, and power-outlet seats.</dd>
+            </div>
+            <div>
+              <dt>Target users</dt>
+              <dd>Undergraduate students and capstone teams studying between classes.</dd>
+            </div>
+            <div>
+              <dt>Assumed pain</dt>
+              <dd>Hypothesis: students waste time walking between buildings during busy weeks to find open tables.</dd>
+            </div>
+          </dl>
+        </div>
+      </article>
+
+      <article id="scene-evidence" class="vl-scene" data-scroll-scene>
+        <div class="vl-scene-copy">
+          <span class="vl-scene-num">02 · Review sample evidence</span>
+          <h3>Separate signals from assumptions</h3>
+          <p>
+            Compare existing campus tools, check demand hypotheses, and inspect concise findings with
+            examples and estimates clearly labeled before committing engineering time.
+          </p>
+        </div>
+        <div class="vl-scene-card">
+          <div class="vl-scene-card-head">
+            <strong>Validation plan (sample)</strong>
+            <span class="badge">Test criteria</span>
+          </div>
+          <ul class="vl-evidence-list">
+            <li>
+              <strong>Existing alternatives:</strong> Library sites typically show bookable study
+              rooms, not live drop-in desk availability.
+            </li>
+            <li>
+              <strong>Fictional test criterion:</strong> Interview 15–20 library regulars; proceed if
+              at least half describe failed seat searches as a recurring annoyance.
+            </li>
+            <li>
+              <strong>Assumption to verify:</strong> Students will tap a 2-second seat check-in
+              before hardware sensors exist.
+            </li>
+          </ul>
+        </div>
+      </article>
+
+      <article id="scene-plan" class="vl-scene" data-scroll-scene>
+        <div class="vl-scene-copy">
+          <span class="vl-scene-num">03 · Plan the next step</span>
+          <h3>Scope a testable first release</h3>
+          <p>
+            Convert the conversation into structured modules—locking in a lean MVP, key technical
+            choices, and a two-week campus pilot you can actually ship.
+          </p>
+        </div>
+        <div class="vl-scene-card">
+          <div class="vl-scene-card-head">
+            <strong>Actionable next-step brief</strong>
+            <span class="badge badge-pine">Sample plan</span>
+          </div>
+          <div class="vl-plan-columns">
+            <div>
+              <small>MVP v1 scope</small>
+              <p>Live status for 2 library floors, quiet/outlet filters, and QR table check-in.</p>
+            </div>
+            <div>
+              <small>Pilot success criterion</small>
+              <p>Run a two-week single-floor pilot and track whether students return for repeat check-ins.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
   </div>
 </section>
 
-<section class="cinematic-section" aria-labelledby="journey-heading">
-  <div class="container cinematic-grid">
-    <div class="cinematic-copy reveal"><p class="eyebrow">A calmer way to build</p><h2 id="journey-heading">Watch an idea become a decision.</h2><p>Venturelume keeps the journey visible: conversation becomes evidence, evidence becomes modules, and modules become a practical next move.</p><a class="btn btn-secondary" href="{{ '/chat' if user else '/auth/signup' }}">Experience the workspace →</a></div>
-    <div class="cinematic-stage reveal" aria-label="Animated product journey preview"><div class="scene-grid"></div><div class="scene-orbit orbit-a"></div><div class="scene-orbit orbit-b"></div><article class="scene-card scene-chat"><small>01 · Conversation</small><strong>“Can this course project become a startup?”</strong><span>Focused questions</span></article><article class="scene-card scene-research"><small>02 · Evidence</small><strong>Market signals, users, risks</strong><span>Grounded research</span></article><article class="scene-card scene-plan"><small>03 · Direction</small><strong>MVP → roadmap → next move</strong><span>Decision-ready plan</span></article></div>
+<section id="modules" class="vl-modules-section" aria-labelledby="modules-heading">
+  <div class="container vl-modules-layout">
+    <div class="vl-modules-intro">
+      <h2 id="modules-heading">Explore the startup modules</h2>
+      <p>
+        Each conversation converts into 14 focused modules. Select any tab—or use arrow keys—to
+        inspect the campus study-space finder example.
+      </p>
+    </div>
+
+    <div class="vl-module-browser">
+      <div class="vl-module-tablist" role="tablist" aria-label="Startup module previews">
+        <button
+          id="tab-idea"
+          type="button"
+          class="vl-module-tab is-active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="module-preview"
+          tabindex="0"
+          data-module-key="idea"
+        >
+          <span>Startup Idea</span>
+        </button>
+        <button
+          id="tab-market"
+          type="button"
+          class="vl-module-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="module-preview"
+          tabindex="-1"
+          data-module-key="market"
+        >
+          <span>Market Analysis</span>
+        </button>
+        <button
+          id="tab-mvp"
+          type="button"
+          class="vl-module-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="module-preview"
+          tabindex="-1"
+          data-module-key="mvp"
+        >
+          <span>MVP Scope</span>
+        </button>
+        <button
+          id="tab-tech"
+          type="button"
+          class="vl-module-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="module-preview"
+          tabindex="-1"
+          data-module-key="tech"
+        >
+          <span>Technology Stack</span>
+        </button>
+        <button
+          id="tab-roadmap"
+          type="button"
+          class="vl-module-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="module-preview"
+          tabindex="-1"
+          data-module-key="roadmap"
+        >
+          <span>Execution Roadmap</span>
+        </button>
+      </div>
+
+      <div
+        class="vl-module-preview"
+        id="module-preview"
+        role="tabpanel"
+        aria-labelledby="tab-idea"
+        data-module-key="idea"
+        tabindex="0"
+      >
+        <div class="vl-module-preview-head">
+          <div>
+            <h3 data-preview-title>Startup Idea</h3>
+            <p data-preview-description>Define the core problem, campus user, and value proposition clearly.</p>
+          </div>
+          <span class="vl-module-count" data-preview-count>Module 1 / 5</span>
+        </div>
+
+        <div class="vl-module-flow">
+          <div class="vl-flow-input">
+            <small>Sample input</small>
+            <p data-preview-input>
+              A campus tool that helps students find available study spaces in real time.
+            </p>
+          </div>
+          <span class="vl-flow-arrow" aria-hidden="true">→</span>
+          <div class="vl-flow-output">
+            <small>Sample output (Campus Study-Space Finder)</small>
+            <ul class="vl-output-list" data-preview-output>
+              <li>Problem: wasted 15+ min walking between full buildings</li>
+              <li>First users: undergrads &amp; project teams during midterms</li>
+              <li>Value: live floor occupancy + quiet/outlet filters</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="vl-carousel-controls">
+          <button type="button" class="vl-carousel-arrow" data-module-prev aria-label="Previous module">‹</button>
+          <div class="vl-carousel-dots" aria-hidden="true">
+            <span class="is-active"></span>
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <button type="button" class="vl-carousel-arrow" data-module-next aria-label="Next module">›</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="vl-module-benefits" aria-label="Workspace principles">
+      <div class="vl-benefit">
+        <span class="vl-benefit-marker" aria-hidden="true">01</span>
+        <div>
+          <h3>Built for technical minds</h3>
+          <p>Business concepts stay concrete and jargon-free so you can make product decisions quickly.</p>
+        </div>
+      </div>
+      <div class="vl-benefit">
+        <span class="vl-benefit-marker" aria-hidden="true">02</span>
+        <div>
+          <h3>You stay in control</h3>
+          <p>Manual edits never overwrite history, old versions stay read-only, and stale modules wait for your click to regenerate.</p>
+        </div>
+      </div>
+    </aside>
   </div>
 </section>
 
-<section id="for-students" class="student-section"><div class="container student-layout"><div class="student-copy reveal"><h2>How technical students use Venturelume</h2><p>Real, practical ways to move from a tech idea to a startup plan.</p></div><div class="student-cards"><article class="student-card reveal"><span>⌘</span><div><h3>Validate a project idea</h3><p>Check if your software idea solves a real problem and has startup potential.</p></div></article><article class="student-card reveal"><span>⌂</span><div><h3>Turn a course project into a startup</h3><p>Go beyond a class submission with market insights, an MVP plan, and a clear next step.</p></div></article><article class="student-card reveal"><span>♧</span><div><h3>Prepare for competitions or incubators</h3><p>Create a structured, credible plan you can use for hackathons, startup programs, or pitch reviews.</p></div></article></div></div></section>
-
-<section id="about" class="landing-cta"><div class="container cta-panel reveal"><div><h2>Start building with <span>clarity</span></h2><p>From technical idea to startup direction.</p></div><a href="{{ '/chat' if user else '/auth/signup' }}" class="btn btn-primary btn-large">{{ 'Start Chatting' if user else 'Get Started Free' }} <span aria-hidden="true">→</span></a><div class="cta-path" aria-hidden="true"><span></span></div></div></section>
+<section class="vl-cta-section" aria-labelledby="closing-cta-heading">
+  <div class="container">
+    <div class="vl-cta-panel">
+      <div>
+        <h2 id="closing-cta-heading">Ready to turn your campus project into a plan?</h2>
+        <p>Start a short guided conversation and convert it into structured modules whenever you’re ready.</p>
+      </div>
+      <div class="vl-cta-actions">
+        <a href="{{ '/chat' if user else '/auth/signup' }}" class="btn btn-ivory btn-large">
+          {{ 'Open workspace' if user else 'Start planning' }}
+          <span aria-hidden="true">→</span>
+        </a>
+        {% if not user %}
+          <a href="/auth/signin" class="vl-cta-signin">Sign in</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
 {% endblock %}

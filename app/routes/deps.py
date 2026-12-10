@@ -83,14 +83,17 @@ def base_template_context(
     **extra: Any,
 ) -> dict[str, Any]:
     """Build standard template context including CSRF token, CSP nonce, and theme."""
-    theme = user.theme_preference if user else request.cookies.get("vl_theme", "dark")
+    is_landing = request.url.path == "/"
+    default_theme = "light" if is_landing else "dark"
+    theme = user.theme_preference if user else request.cookies.get("vl_theme", default_theme)
     if theme not in {"dark", "light"}:
-        theme = "dark"
+        theme = default_theme
     ctx: dict[str, Any] = {
         "request": request,
         "settings": settings,
         "user": user,
         "theme": theme,
+        "is_landing": is_landing,
         "csrf_token": getattr(request.state, "csrf_token", ""),
         "csp_nonce": getattr(request.state, "csp_nonce", ""),
     }

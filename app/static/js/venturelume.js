@@ -2,7 +2,24 @@
 (function () {
   "use strict";
 
-  // 1. Scroll-reveal animations
+  // 1. Lightweight scroll scene highlighting (all scenes remain readable without JS)
+  const scrollScenes = Array.from(document.querySelectorAll("[data-scroll-scene]"));
+  if ("IntersectionObserver" in window && scrollScenes.length > 0) {
+    const sceneObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-active-scene");
+          }
+        }
+      },
+      { threshold: 0.3 }
+    );
+    scrollScenes.forEach((scene) => sceneObserver.observe(scene));
+  } else {
+    scrollScenes.forEach((scene) => scene.classList.add("is-active-scene"));
+  }
+
   const reveals = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window && reveals.length > 0) {
     const observer = new IntersectionObserver(
@@ -78,44 +95,143 @@
     });
   }
 
-  // 5. Landing module browser: every tab and arrow updates the preview.
+  // 5. Landing module browser: accessible keyboard tabs + consistent campus study-space finder data.
   const preview = document.getElementById("module-preview");
-  const moduleTabs = Array.from(document.querySelectorAll("[data-module-key]"));
+  const moduleTabs = Array.from(document.querySelectorAll("[data-module-key][role='tab']"));
   if (preview && moduleTabs.length) {
     const moduleData = {
-      idea: { title: "Startup Idea", description: "Define and refine your startup concept with clarity.", input: "A platform that helps students prepare for technical interviews with personalized practice.", output: "✓ Clear problem and target users<br>✓ Refined solution and key value<br>✓ Initial positioning for the market" },
-      market: { title: "Market Analysis", description: "Understand the market, segments, timing, and evidence before you build.", input: "Technical students need a practical path from course project to validated opportunity.", output: "✓ TAM / SAM / SOM framing<br>✓ Segment and trend signals<br>✓ Entry risks and research sources" },
-      mvp: { title: "MVP Scope", description: "Turn a promising idea into the smallest testable product.", input: "A focused first release that proves students will complete a validation workflow.", output: "✓ Core user workflow<br>✓ Must / Should / Could priorities<br>✓ Acceptance criteria and success metrics" },
-      tech: { title: "Technology Stack", description: "Choose an understandable, secure architecture that can grow with the product.", input: "A Python-first web product with authentication, research, structured modules, and version history.", output: "✓ System context and containers<br>✓ Technology trade-offs<br>✓ Security and deployment shape" },
-      roadmap: { title: "Execution Roadmap", description: "See dependencies, milestones, gates, and the next practical move.", input: "A validated startup plan that needs a sequence from discovery to a first launch.", output: "✓ Dependency-aware phases<br>✓ Clickable milestones and resources<br>✓ Progress, owners, and decision gates" }
+      idea: {
+        title: "Startup Idea",
+        description: "Define the core problem, campus user, and value proposition clearly.",
+        input: "A campus tool that helps students find available study spaces in real time.",
+        outputs: [
+          "Assumed problem: wasted trips checking full buildings between classes",
+          "Target users: undergrads & project teams during busy weeks",
+          "Proposed value: live floor occupancy + quiet/outlet filters",
+        ],
+      },
+      market: {
+        title: "Market Analysis",
+        description: "Check existing campus options, demand hypotheses, and positioning before building.",
+        input: "Campus libraries show room bookings, not open drop-in tables or noise levels.",
+        outputs: [
+          "Initial focus: main engineering & science libraries on campus",
+          "Fictional test criterion: interview 15+ students to verify seat-search friction",
+          "Alternative gap: static web schedules lack live drop-in seat visibility",
+        ],
+      },
+      mvp: {
+        title: "MVP Scope",
+        description: "Shape the smallest testable release for your first two weeks on campus.",
+        input: "Prove students will check live study-space status before walking across campus.",
+        outputs: [
+          "Must-have: live floor capacity for 2 campus libraries",
+          "Filter: quiet zones + power outlet availability",
+          "Validation hook: 1-tap seat check-in to measure repeat visits",
+        ],
+      },
+      tech: {
+        title: "Technology Stack",
+        description: "Choose a simple, maintainable stack without over-engineering hardware early.",
+        input: "FastAPI web app with lightweight crowdsourced check-ins before IoT sensors.",
+        outputs: [
+          "Backend: Python 3.12+, FastAPI, PostgreSQL, HTMX updates",
+          "Data model: floor occupancy decay + student check-in confidence",
+          "Cost: $0/month free-tier hosting for campus pilot",
+        ],
+      },
+      roadmap: {
+        title: "Execution Roadmap",
+        description: "Sequence discovery, campus pilot, and decision gates week by week.",
+        input: "Move from a class project repo to a two-week library pilot.",
+        outputs: [
+          "Week 1: interview library regulars + publish floor status page",
+          "Week 2: run QR check-in pilot on 1 floor to test repeat usage",
+          "Gate: expand only if repeat check-ins meet your pilot threshold",
+        ],
+      },
     };
-    const keys = Object.keys(moduleData);
-    function selectModule(key) {
+    const keys = moduleTabs.map((t) => t.dataset.moduleKey);
+
+    function selectModule(key, focusTab) {
       const item = moduleData[key] || moduleData.idea;
       const index = Math.max(0, keys.indexOf(key));
       preview.dataset.moduleKey = key;
+
       const title = preview.querySelector("[data-preview-title]");
       const description = preview.querySelector("[data-preview-description]");
       const input = preview.querySelector("[data-preview-input]");
-      const output = preview.querySelector("[data-preview-output]");
+      const outputList = preview.querySelector("[data-preview-output]");
       const count = preview.querySelector("[data-preview-count]");
+
       if (title) title.textContent = item.title;
       if (description) description.textContent = item.description;
       if (input) input.textContent = item.input;
-      if (output) output.innerHTML = item.output;
       if (count) count.textContent = `Module ${index + 1} / ${keys.length}`;
+
+      if (outputList) {
+        outputList.textContent = "";
+        item.outputs.forEach((line) => {
+          const li = document.createElement("li");
+          li.textContent = line;
+          outputList.appendChild(li);
+        });
+      }
+
       moduleTabs.forEach((tab) => {
         const active = tab.dataset.moduleKey === key;
-        tab.classList.toggle("active", active);
+        tab.classList.toggle("is-active", active);
         tab.setAttribute("aria-selected", active ? "true" : "false");
+        tab.setAttribute("tabindex", active ? "0" : "-1");
+        if (active) {
+          preview.setAttribute("aria-labelledby", tab.id);
+          if (focusTab) tab.focus();
+        }
       });
-      preview.querySelectorAll(".carousel-dots span").forEach((dot, dotIndex) => dot.classList.toggle("active", dotIndex === index));
+
+      preview.querySelectorAll(".vl-carousel-dots span").forEach((dot, dotIndex) => {
+        dot.classList.toggle("is-active", dotIndex === index);
+      });
     }
-    moduleTabs.forEach((tab) => tab.addEventListener("click", () => selectModule(tab.dataset.moduleKey)));
+
+    moduleTabs.forEach((tab, idx) => {
+      tab.addEventListener("click", () => selectModule(tab.dataset.moduleKey, false));
+      tab.addEventListener("keydown", (event) => {
+        let nextIndex = null;
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+          nextIndex = (idx + 1) % keys.length;
+        } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+          nextIndex = (idx - 1 + keys.length) % keys.length;
+        } else if (event.key === "Home") {
+          nextIndex = 0;
+        } else if (event.key === "End") {
+          nextIndex = keys.length - 1;
+        } else if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          selectModule(tab.dataset.moduleKey, false);
+          return;
+        }
+        if (nextIndex !== null) {
+          event.preventDefault();
+          selectModule(keys[nextIndex], true);
+        }
+      });
+    });
+
     const prev = preview.querySelector("[data-module-prev]");
     const next = preview.querySelector("[data-module-next]");
-    if (prev) prev.addEventListener("click", () => selectModule(keys[(keys.indexOf(preview.dataset.moduleKey) + keys.length - 1) % keys.length]));
-    if (next) next.addEventListener("click", () => selectModule(keys[(keys.indexOf(preview.dataset.moduleKey) + 1) % keys.length]));
+    if (prev) {
+      prev.addEventListener("click", () => {
+        const cur = Math.max(0, keys.indexOf(preview.dataset.moduleKey));
+        selectModule(keys[(cur + keys.length - 1) % keys.length], false);
+      });
+    }
+    if (next) {
+      next.addEventListener("click", () => {
+        const cur = Math.max(0, keys.indexOf(preview.dataset.moduleKey));
+        selectModule(keys[(cur + 1) % keys.length], false);
+      });
+    }
   }
 
   // 6. Module-specific guide: answer first, then offer an explicit new version.
