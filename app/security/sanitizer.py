@@ -58,7 +58,7 @@ def render_safe_markdown(text: str) -> Markup:
         link_rel="noopener noreferrer nofollow",
         strip_comments=True,
     )
-    return Markup(cleaned)  # noqa: S704
+    return Markup(cleaned)  # noqa: S704  # nosec B704
 
 
 def sanitize_plain_text(text: str, max_length: int = 10000) -> str:

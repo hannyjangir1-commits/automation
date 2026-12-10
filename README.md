@@ -11,6 +11,7 @@ Venturelume is a Python-first, chat-first startup mentor for technical students 
 - **Security:** Argon2id password hashing (`argon2-cffi`), Authlib/PKCE Google OAuth (`state` + `nonce` + `S256`), server-side rotatable/revocable sessions, double-submit signed CSRF tokens, `nh3` Markdown/XSS sanitization, strict CSP & security headers, SSRF-hardened `httpx` research client, sliding-window rate limits, request size limits, log secret redaction
 - **AI & Research:** Google Gemini free tier primary (`gemini-2.5-flash`), pluggable free-tier fallbacks (Hugging Face / DeepSeek), structured Pydantic v2 JSON outputs, prompt-injection delimiters, untrusted external source labeling, hidden-by-default research links
 - **Email:** Transactional-only abstraction (`ConsoleEmailProvider`, `SMTPEmailProvider`, `SupabaseAuthEmailProvider`) for verification, password reset, and login security alerts
+- **UI craft:** The project-local `.agents/skills/unslop` skill audits and refines the interface using an adapted workflow from [heydamir/unslop](https://github.com/heydamir/unslop), retained under its CC BY 4.0 license with author attribution.
 
 ## Local Setup
 

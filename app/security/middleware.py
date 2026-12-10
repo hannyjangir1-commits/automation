@@ -132,7 +132,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         if request.method.upper() not in SAFE_METHODS:
             # Allow JSON health/api endpoints only if explicitly exempt; none exempt here.
             header_token = request.headers.get("X-CSRF-Token", "")
-            form_token = ""
+            form_token = ""  # nosec B105
             content_type = request.headers.get("content-type", "").lower()
             if not header_token and (
                 "application/x-www-form-urlencoded" in content_type

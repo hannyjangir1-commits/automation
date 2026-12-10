@@ -18,7 +18,7 @@ class TransactionalEmailCategory(StrEnum):
     """Strictly transactional categories permitted by Venturelume."""
 
     EMAIL_VERIFICATION = "email_verification"
-    PASSWORD_RESET = "password_reset"  # noqa: S105
+    PASSWORD_RESET = "password_reset"  # noqa: S105  # nosec B105
     SECURITY_LOGIN_ALERT = "security_login_alert"
     ACCOUNT_NOTIFICATION = "account_notification"
 

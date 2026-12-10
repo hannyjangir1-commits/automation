@@ -1,0 +1,4 @@
+interface:
+  display_name: "Unslop"
+  short_description: "Refine Venturelume UI with deliberate product-specific design"
+  default_prompt: "Use $unslop to audit and refine this Venturelume screen."
