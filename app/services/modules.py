@@ -165,6 +165,7 @@ async def regenerate_module(
     project_id: str,
     module_id: str,
     use_live_research: bool = False,
+    custom_instruction: str = "",
     ai_service: AIService | None = None,
 ) -> ProjectModule:
     """Explicit user regeneration: creates a new version (max 3) and clears outdated status."""
@@ -185,9 +186,11 @@ async def regenerate_module(
     ai = ai_service or AIService(settings)
     synthesis = await ai.synthesize_module(
         module_title=module.title,
+        module_slug=module.slug,
         project_title=project.title,
         project_one_liner=project.one_liner,
         project_knowledge=knowledge,
+        custom_instruction=custom_instruction,
         research_findings=findings,
     )
 
@@ -287,6 +290,7 @@ async def create_custom_module(
     ai = ai_service or AIService(settings)
     synthesis = await ai.synthesize_module(
         module_title=clean_title,
+        module_slug=slug,
         project_title=project.title,
         project_one_liner=project.one_liner,
         project_knowledge=knowledge,

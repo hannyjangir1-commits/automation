@@ -22,7 +22,7 @@
   {% endif %}
 
   <div class="workspace-grid">
-    <aside class="card">
+    <aside class="card project-module-sidebar">
       <h2 style="margin-top:0;font-size:1.05rem;">Startup Modules</h2>
       <div class="module-nav-list">
         {% for mod in project.modules %}
@@ -103,6 +103,7 @@
             <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/regenerate">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="use_live_research" value="true">
+              <input type="hidden" name="custom_instruction" id="module-regeneration-brief" value="">
               <button type="submit" class="btn btn-sm btn-primary">↻ Regenerate (New Version)</button>
             </form>
           </div>
@@ -192,6 +193,18 @@
           </div>
         {% endif %}
       </section>
+
+      <aside class="card module-chat-panel" data-module-chat data-chat-url="/projects/{{ project.id }}/modules/{{ active_module.id }}/chat" data-csrf-token="{{ csrf_token }}">
+        <div class="module-chat-heading"><div><span class="eyebrow">Module guide</span><h2>Refine this output</h2></div><span class="badge">Focused</span></div>
+        <p class="module-chat-intro">Ask about <strong>{{ active_module.title }}</strong>. Your stored version stays unchanged until you choose to apply a brief and regenerate.</p>
+        <div class="module-chat-messages" data-chat-messages aria-live="polite"><div class="module-chat-bubble is-assistant">Tell me what you want to understand, improve, or add to this module.</div></div>
+        <form class="module-chat-form" data-module-chat-form>
+          <label class="sr-only" for="module-chat-input">Question about this module</label>
+          <textarea class="textarea" id="module-chat-input" data-chat-input maxlength="1800" rows="3" placeholder="e.g. Make the success metrics more measurable..."></textarea>
+          <button class="btn btn-primary btn-sm" type="submit" data-chat-submit>Ask about this module</button>
+        </form>
+        <div class="module-chat-apply" data-chat-apply hidden><p data-chat-brief-label></p><button class="btn btn-secondary btn-sm" type="button" data-chat-apply-button>Use brief and regenerate</button></div>
+      </aside>
     {% endif %}
   </div>
 </div>

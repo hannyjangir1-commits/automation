@@ -4,7 +4,7 @@ import json
 from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Depends, Form, Query, Request, status
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
@@ -29,7 +29,9 @@ from app.services.modules import (
     rename_custom_module,
     select_module_version,
     toggle_module_sources,
+    get_owned_module,
 )
+from app.services.ai import AIService
 from app.services.projects import (
     ProjectRuleError,
     archive_project,
@@ -314,6 +316,7 @@ async def regenerate_module_route(
     project_id: str,
     module_id: str,
     use_live_research: bool = Form(False),
+    custom_instruction: str = Form(""),
     user: User = Depends(require_user),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
@@ -327,6 +330,7 @@ async def regenerate_module_route(
             project_id=project_id,
             module_id=module_id,
             use_live_research=use_live_research,
+            custom_instruction=custom_instruction,
         )
     except (ProjectRuleError, ModuleRuleError) as exc:
         return RedirectResponse(
@@ -337,6 +341,42 @@ async def regenerate_module_route(
         url=f"/projects/{project_id}?module={mod.slug}&notice={quote_plus(f'Generated v{mod.current_version_number}')}",
         status_code=status.HTTP_303_SEE_OTHER,
     )
+
+
+@router.post("/{project_id}/modules/{module_id}/chat", response_class=JSONResponse)
+async def module_chat_route(
+    request: Request,
+    project_id: str,
+    module_id: str,
+    message: str = Form(...),
+    user: User = Depends(require_user),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_app_settings),
+) -> JSONResponse:
+    """Answer a focused module question without changing stored content."""
+    await enforce_rate_limit(request, bucket="module_chat", limit=20, window_seconds=60)
+    clean_message = message.strip()
+    if not clean_message or len(clean_message) > 1800:
+        return JSONResponse({"error": "Ask a focused question up to 1800 characters."}, status_code=422)
+    try:
+        project = await get_owned_project(db, user.id, project_id, with_modules=True)
+        module = await get_owned_module(db, user.id, project_id, module_id)
+    except ProjectRuleError:
+        return JSONResponse({"error": "Project not found."}, status_code=404)
+    except ModuleRuleError:
+        return JSONResponse({"error": "Module not found."}, status_code=404)
+
+    latest = max(module.versions, key=lambda version: version.version_number, default=None)
+    knowledge = [project.one_liner, project.summary]
+    ai_result = await AIService(settings).answer_module_question(
+        module_title=module.title,
+        module_slug=module.slug,
+        project_title=project.title,
+        project_knowledge=[item for item in knowledge if item],
+        current_output=latest.content_markdown if latest else "No output generated yet.",
+        question=clean_message,
+    )
+    return JSONResponse(ai_result.model_dump())
 
 
 @router.post("/{project_id}/modules/{module_id}/version/{version_number}")
