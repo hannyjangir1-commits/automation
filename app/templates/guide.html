@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Quick Guide — Venturelume{% endblock %}
 {% block content %}
-<div class="container" style="max-width:860px;padding:2.5rem 1.25rem;">
-  <div class="card">
+<div class="container guide-shell" style="max-width:1040px;padding:2.5rem 1.25rem;">
+  <div class="guide-hero card">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
       <span class="badge badge-amber">One-Time Onboarding Guide</span>
       <form method="post" action="/guide/complete">
@@ -12,32 +12,29 @@
       </form>
     </div>
 
-    <h1 style="margin-top:1rem;">Welcome to Venturelume, {{ user.full_name or "Builder" }}</h1>
+    <h1 style="margin-top:1rem;">Let’s get you to your first clear startup plan.</h1>
     <p style="color:var(--text-secondary);">
-      Here is how to go from a rough technical idea or course project to a clear startup plan in minutes. You can reopen this guide anytime from your <strong>Profile</strong>.
+      This is a short, interactive tour of the places you will use most. You can reopen it anytime from the account menu.
     </p>
 
-    <div class="grid-3" style="margin:1.5rem 0;">
+    <div class="guide-checklist" style="margin:1.5rem 0;">
       <div class="card" style="background:var(--bg-elevated);">
-        <span class="badge badge-cyan">1. Start Chat</span>
-        <h3>Describe Your Build</h3>
+        <span class="guide-step-number">01</span><div><span class="badge badge-cyan">First win</span>
+        <h3>Start with a conversation</h3>
         <p style="color:var(--text-secondary);font-size:0.9rem;">
-          Share your repo, class project, or idea. Tell the chat how many questions you want (1–10), pick quick options when unsure, or hit <strong>Fill it yourself</strong> for a smart draft.
-        </p>
+          Use <strong>Start Chat</strong> to explain your idea in plain language. The assistant asks only the questions needed to understand your users, goal, and scope.</p></div>
       </div>
       <div class="card" style="background:var(--bg-elevated);">
-        <span class="badge badge-amber">2. Convert Anytime</span>
-        <h3>14 Startup Modules</h3>
+        <span class="guide-step-number">02</span><div><span class="badge badge-amber">Turn insight into work</span>
+        <h3>Convert when the idea is clear</h3>
         <p style="color:var(--text-secondary);font-size:0.9rem;">
-          Click <strong>Convert to project</strong> in the chat bar. Your conversation becomes the Chatbot module and updates your project knowledge.
-        </p>
+          Choose <strong>Convert to project</strong> in the chat. Your conversation becomes project knowledge and the workspace creates the startup modules.</p></div>
       </div>
       <div class="card" style="background:var(--bg-elevated);">
-        <span class="badge">3. Iterate Safely</span>
-        <h3>Independent Versions</h3>
+        <span class="guide-step-number">03</span><div><span class="badge">Keep control</span>
+        <h3>Review, refine, regenerate</h3>
         <p style="color:var(--text-secondary);font-size:0.9rem;">
-          Manual edits never overwrite versions. Each module keeps up to 3 versions, marks stale sections grey without auto-regenerating, and supports custom text-only modules.
-        </p>
+          Open a module from the left rail. Ask the focused guide on the right for a change, then explicitly regenerate a new version when you are ready.</p></div>
       </div>
     </div>
 
@@ -45,8 +42,9 @@
       <form method="post" action="/guide/complete">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="destination" value="/chat">
-        <button type="submit" class="btn btn-primary">Start My First Chat</button>
+        <button type="submit" class="btn btn-primary">Start My First Chat →</button>
       </form>
+      <a href="/dashboard?tour=1" class="btn btn-secondary">Take the interactive dashboard tour</a>
       <form method="post" action="/guide/complete">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="destination" value="/dashboard">
@@ -54,5 +52,6 @@
       </form>
     </div>
   </div>
+  <div class="guide-note"><strong>What you will see next:</strong> a dashboard with your projects, a chat-first starting point, and a workspace where every module can be reviewed independently.</div>
 </div>
 {% endblock %}

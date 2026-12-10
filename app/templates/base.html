@@ -21,7 +21,15 @@
         {% if user %}
           <a href="/dashboard" class="nav-link">Dashboard</a>
           <a href="/chat" class="nav-link">Start Chat</a>
-          <a href="/profile" class="nav-link">Profile</a>
+          <details class="account-menu" data-tour="account-menu">
+            <summary class="account-trigger" aria-label="Open account menu" title="Account menu"><span class="account-avatar">{{ (user.full_name or 'B')[:1]|upper }}</span><span class="account-caret">⌄</span></summary>
+            <div class="account-popover">
+              <strong>{{ user.full_name or 'Builder' }}</strong>
+              <small>{{ user.email }}</small>
+              <a href="/profile">Profile settings</a>
+              <a href="/guide?reopen=1">Open product tour</a>
+            </div>
+          </details>
           <form method="post" action="/auth/signout" style="display:inline;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn btn-sm">Sign out</button>
@@ -44,7 +52,7 @@
             aria-label="Toggle color theme"
             title="Switch to {{ 'light' if theme == 'dark' else 'dark' }} mode"
           >
-            <span class="theme-label">{{ "Light" if theme == "dark" else "Dark" }}</span>
+            <span class="theme-icon" aria-hidden="true">{{ "☼" if theme == "dark" else "☾" }}</span>
             <span class="theme-switch" aria-hidden="true"><span></span></span>
           </button>
         </form>

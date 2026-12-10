@@ -147,4 +147,41 @@
     });
     if (applyButton) applyButton.addEventListener("click", () => { const briefInput = document.getElementById("module-regeneration-brief"); if (briefInput) briefInput.value = proposedBrief; const regenForm = briefInput && briefInput.closest("form"); if (regenForm && window.confirm("Create a new module version using this brief?")) regenForm.submit(); });
   }
+
+  // 7. Guided first-use dashboard tour: spotlight the actual controls users need.
+  const dashboard = document.querySelector("[data-tour-active='true']");
+  if (dashboard) {
+    const steps = [
+      { target: "[data-tour='start-chat']", title: "Start with your idea", text: "This is the fastest way to begin. Describe your technical idea, course project, or startup question and Venturelume will ask focused follow-up questions." },
+      { target: "[data-tour='projects']", title: "Your projects live here", text: "When you convert a conversation, it appears here. Pinned projects stay at the top, and each project keeps its own modules and versions." },
+      { target: "[data-tour='quick-create']", title: "Create directly when you are ready", text: "Use Quick Create if you already know the project name and one-liner. For most first-time users, the chat-first path gives better context." },
+      { target: "[data-tour='account-menu']", title: "Your account and help", text: "Open this menu for profile settings or to reopen the product tour whenever you need a refresher." }
+    ];
+    let stepIndex = 0;
+    const backdrop = document.createElement("div"); backdrop.className = "tour-backdrop";
+    const tooltip = document.createElement("section"); tooltip.className = "tour-tooltip"; tooltip.setAttribute("role", "dialog"); tooltip.setAttribute("aria-live", "polite");
+    document.body.append(backdrop, tooltip);
+    let currentTarget = null;
+    function closeTour() { currentTarget?.classList.remove("tour-focus-target"); backdrop.remove(); tooltip.remove(); document.removeEventListener("keydown", onKey); }
+    function onKey(event) { if (event.key === "Escape") closeTour(); if (event.key === "ArrowRight") next(); if (event.key === "ArrowLeft") previous(); }
+    function positionTooltip(rect) {
+      const margin = 18; const width = Math.min(360, window.innerWidth - margin * 2);
+      tooltip.style.width = `${width}px`;
+      const left = Math.min(Math.max(margin, rect.left), window.innerWidth - width - margin);
+      const below = rect.bottom + 16; const top = below + tooltip.offsetHeight < window.innerHeight - margin ? below : Math.max(margin, rect.top - tooltip.offsetHeight - 16);
+      tooltip.style.left = `${left}px`; tooltip.style.top = `${top}px`;
+    }
+    function renderTour() {
+      const step = steps[stepIndex]; currentTarget?.classList.remove("tour-focus-target"); currentTarget = document.querySelector(step.target);
+      if (!currentTarget) { if (stepIndex < steps.length - 1) { stepIndex += 1; renderTour(); } else closeTour(); return; }
+      currentTarget.classList.add("tour-focus-target"); currentTarget.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+      tooltip.innerHTML = `<div class="tour-progress">${String(stepIndex + 1).padStart(2, "0")} / ${String(steps.length).padStart(2, "0")}</div><h2>${step.title}</h2><p>${step.text}</p><div class="tour-actions"><button type="button" class="btn btn-sm" data-tour-skip>Skip tour</button><span></span>${stepIndex ? '<button type="button" class="btn btn-sm" data-tour-back>Back</button>' : ''}<button type="button" class="btn btn-sm btn-primary" data-tour-next>${stepIndex === steps.length - 1 ? "Finish" : "Next"}</button></div>`;
+      requestAnimationFrame(() => positionTooltip(currentTarget.getBoundingClientRect()));
+      tooltip.querySelector("[data-tour-skip]").addEventListener("click", closeTour); tooltip.querySelector("[data-tour-next]").addEventListener("click", next); tooltip.querySelector("[data-tour-back]")?.addEventListener("click", previous);
+    }
+    function next() { if (stepIndex >= steps.length - 1) closeTour(); else { stepIndex += 1; renderTour(); } }
+    function previous() { if (stepIndex > 0) { stepIndex -= 1; renderTour(); } }
+    document.addEventListener("keydown", onKey); window.addEventListener("resize", () => { if (currentTarget) positionTooltip(currentTarget.getBoundingClientRect()); });
+    setTimeout(renderTour, 250);
+  }
 })();

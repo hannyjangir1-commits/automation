@@ -29,6 +29,7 @@ async def dashboard(
     request: Request,
     notice: str = Query(default=""),
     error: str = Query(default=""),
+    tour: int = Query(default=0),
     user: User = Depends(require_user),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
@@ -53,5 +54,6 @@ async def dashboard(
             max_pinned=MAX_PINNED_PROJECTS,
             notice=notice,
             error=error,
+            tour_active=bool(tour),
         ),
     )

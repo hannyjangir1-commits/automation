@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Dashboard — Venturelume{% endblock %}
 {% block content %}
-<div class="container" style="padding:2rem 1.25rem 3rem;">
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
+<div class="container dashboard-shell" data-tour-active="{{ 'true' if tour_active else 'false' }}" style="padding:2rem 1.25rem 3rem;">
+  <div class="dashboard-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
     <div>
       <h1 style="margin:0;">Your Startup Workspace</h1>
       <p style="margin:0.25rem 0 0;color:var(--text-secondary);font-size:0.94rem;">
@@ -14,7 +14,7 @@
     <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
       <form method="post" action="/chat/new">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn btn-primary">+ Start Chat Discovery</button>
+        <button type="submit" class="btn btn-primary" data-tour="start-chat">+ Start Chat Discovery</button>
       </form>
     </div>
   </div>
@@ -26,7 +26,7 @@
     <div class="alert alert-error" role="alert">{{ error }}</div>
   {% endif %}
 
-  <section aria-labelledby="working-heading" style="margin-bottom:2rem;">
+  <section aria-labelledby="working-heading" style="margin-bottom:2rem;" data-tour="projects">
     <h2 id="working-heading">Working Projects</h2>
     {% if working_projects %}
       <div class="grid-2">
@@ -74,14 +74,14 @@
         {% endfor %}
       </div>
     {% else %}
-      <div class="card">
+      <div class="card empty-dashboard">
         <p style="margin:0;color:var(--text-secondary);">No working projects yet. Start a chat or create a project below.</p>
       </div>
     {% endif %}
   </section>
 
   <div class="grid-2">
-    <section class="card">
+    <section class="card" data-tour="quick-create">
       <h2 style="margin-top:0;">Quick Create Project</h2>
       <form method="post" action="/projects/create">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
