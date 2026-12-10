@@ -32,6 +32,13 @@ def create_engine_from_url(database_url: str) -> AsyncEngine:
     if not _is_sqlite(database_url):
         kwargs["pool_size"] = 5
         kwargs["max_overflow"] = 10
+        # Supabase's transaction pooler can reuse a connection with a different
+        # asyncpg session. Disable asyncpg's named statement cache so restarts
+        # and pooled connections never collide on prepared statement names.
+        kwargs["connect_args"] = {
+            "statement_cache_size": 0,
+            "prepared_statement_cache_size": 0,
+        }
     engine = create_async_engine(database_url, **kwargs)
     return engine
 
