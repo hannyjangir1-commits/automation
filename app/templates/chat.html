@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Chat Discovery — Venturelume{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="chat-shell">
+    <aside class="card">
+      <h2 style="margin-top:0;font-size:1.05rem;">Discovery Threads</h2>
+      <form method="post" action="/chat/new" style="margin-bottom:1rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-group" style="margin-bottom:0.55rem;">
+          <label class="form-label" for="question_count">Initial questions (1–10)</label>
+          <input class="input" id="question_count" name="question_count" type="number" min="1" max="10" value="4">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm" style="width:100%;">+ New Chat</button>
+      </form>
+      <div style="display:flex;flex-direction:column;gap:0.4rem;">
+        {% for t in threads %}
+          <a href="/chat/{{ t.id }}" class="module-nav-item {{ 'is-active' if t.id == thread.id else '' }}">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ t.title }}</span>
+            <span class="badge">{{ t.stage }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    </aside>
+
+    <section class="card">
+      <div class="chat-header-bar">
+        <div>
+          <h1 style="margin:0;font-size:1.35rem;">{{ thread.title }}</h1>
+          <span style="font-size:0.84rem;color:var(--text-secondary);">
+            Stage: <strong>{{ thread.stage }}</strong>
+            {% if thread.project_id %}
+              • Linked to <a href="/projects/{{ thread.project_id }}">Project Workspace</a>
+            {% endif %}
+          </span>
+        </div>
+
+        <form method="post" action="/chat/{{ thread.id }}/convert" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label class="sr-only" for="convert-title">Optional project title</label>
+          <input class="input" id="convert-title" name="project_title" type="text" placeholder="Project title (optional)" style="width:190px;padding:0.42rem 0.65rem;">
+          <button type="submit" class="btn btn-primary btn-sm">⚡ Convert to project</button>
+        </form>
+      </div>
+
+      {% if notice %}
+        <div class="alert alert-success" role="status">{{ notice }}</div>
+      {% endif %}
+      {% if error %}
+        <div class="alert alert-error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      {% include "partials/chat_messages.html" %}
+
+      <div id="draft-validation-note" class="alert alert-success" hidden></div>
+
+      <form
+        method="post"
+        action="/chat/{{ thread.id }}/message"
+        hx-post="/chat/{{ thread.id }}/message"
+        hx-target="#chat-messages-box"
+        hx-swap="outerHTML"
+        hx-on::after-request="if(event.detail.successful){ document.getElementById('chat-message-input').value=''; document.getElementById('chat-is-draft-fill').value='false'; }"
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" id="chat-is-draft-fill" name="is_draft_fill" value="false">
+        <div class="form-group">
+          <label class="form-label" for="chat-message-input">Your reply (specify e.g. "ask 6 questions" anytime)</label>
+          <textarea
+            class="textarea"
+            id="chat-message-input"
+            name="message"
+            required
+            placeholder="Describe your course project, problem, target customer, or answer the questions above..."
+          ></textarea>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+          <button
+            type="button"
+            id="fill-it-yourself-btn"
+            class="btn btn-secondary"
+            data-draft-url="/chat/{{ thread.id }}/draft"
+          >
+            ✨ Fill it yourself (draft for review)
+          </button>
+          <button type="submit" class="btn btn-primary">Send Reply</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

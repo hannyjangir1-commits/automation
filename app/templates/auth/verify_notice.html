@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Email Verification — Venturelume{% endblock %}
+{% block content %}
+<div class="container" style="max-width:480px;padding:3rem 1.25rem;">
+  <div class="card">
+    <h1 style="margin-top:0;">Email Verification</h1>
+    <div class="alert {{ 'alert-success' if success else 'alert-error' }}" role="status">
+      {{ message }}
+    </div>
+    <a href="/dashboard" class="btn btn-primary">Go to Dashboard</a>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Venturelume{% endblock %}
+{% block content %}
+<div class="container" style="padding:2rem 1.25rem 3rem;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
+    <div>
+      <h1 style="margin:0;">Your Startup Workspace</h1>
+      <p style="margin:0.25rem 0 0;color:var(--text-secondary);font-size:0.94rem;">
+        Working: <strong>{{ working_projects|length }}/{{ max_working }}</strong> •
+        Pinned: <strong>{{ pinned_count }}/{{ max_pinned }}</strong> •
+        Archived: <strong>{{ archived_projects|length }}/{{ max_archived }}</strong>
+      </p>
+    </div>
+    <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+      <form method="post" action="/chat/new">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-primary">+ Start Chat Discovery</button>
+      </form>
+    </div>
+  </div>
+
+  {% if notice %}
+    <div class="alert alert-success" role="status">{{ notice }}</div>
+  {% endif %}
+  {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <section aria-labelledby="working-heading" style="margin-bottom:2rem;">
+    <h2 id="working-heading">Working Projects</h2>
+    {% if working_projects %}
+      <div class="grid-2">
+        {% for proj in working_projects %}
+          <article class="card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;">
+              <div>
+                <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.45rem;">
+                  {% if proj.is_pinned %}<span class="badge badge-amber">Pinned</span>{% endif %}
+                  {% if proj.is_seed %}<span class="badge badge-cyan">Sample Idea</span>{% endif %}
+                </div>
+                <h3 style="margin:0;"><a href="/projects/{{ proj.id }}">{{ proj.title }}</a></h3>
+              </div>
+              <a href="/projects/{{ proj.id }}" class="btn btn-sm btn-primary">Open</a>
+            </div>
+            <p style="color:var(--text-secondary);font-size:0.9rem;margin:0.65rem 0;">
+              {{ proj.one_liner or "No one-liner yet." }}
+            </p>
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.85rem;">
+              <form method="post" action="/projects/{{ proj.id }}/pin">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-sm">{{ "Unpin" if proj.is_pinned else "Pin" }}</button>
+              </form>
+              <form method="post" action="/projects/{{ proj.id }}/duplicate">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-sm">Duplicate</button>
+              </form>
+              <form method="post" action="/projects/{{ proj.id }}/archive">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-sm">Archive</button>
+              </form>
+              <a href="/projects/{{ proj.id }}/export?fmt=markdown" class="btn btn-sm">Export MD</a>
+            </div>
+
+            <details style="margin-top:0.9rem;font-size:0.85rem;">
+              <summary style="cursor:pointer;color:var(--danger);">Delete project...</summary>
+              <form method="post" action="/projects/{{ proj.id }}/delete" style="margin-top:0.6rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label class="sr-only" for="del-{{ proj.id }}">Type exact title {{ proj.title }}</label>
+                <input class="input" id="del-{{ proj.id }}" name="confirmation_title" type="text" required placeholder="Type exact title: {{ proj.title }}" style="max-width:260px;">
+                <button type="submit" class="btn btn-sm btn-danger">Confirm Delete</button>
+              </form>
+            </details>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card">
+        <p style="margin:0;color:var(--text-secondary);">No working projects yet. Start a chat or create a project below.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <div class="grid-2">
+    <section class="card">
+      <h2 style="margin-top:0;">Quick Create Project</h2>
+      <form method="post" action="/projects/create">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-group">
+          <label class="form-label" for="proj_title">Project Title</label>
+          <input class="input" id="proj_title" name="title" type="text" required minlength="2" maxlength="140" placeholder="e.g., CampusLab Copilot">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="proj_one_liner">One-liner</label>
+          <input class="input" id="proj_one_liner" name="one_liner" type="text" maxlength="300" placeholder="Who it helps and what problem it solves">
+        </div>
+        <button type="submit" class="btn btn-secondary">Create Project (14 Modules)</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0;">Archived Projects ({{ archived_projects|length }}/{{ max_archived }})</h2>
+      {% if archived_projects %}
+        <div style="display:flex;flex-direction:column;gap:0.75rem;">
+          {% for proj in archived_projects %}
+            <div style="padding:0.75rem;border:1px solid var(--border-subtle);border-radius:0.75rem;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                <strong>{{ proj.title }}</strong>
+                <form method="post" action="/projects/{{ proj.id }}/unarchive">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn btn-sm">Unarchive</button>
+                </form>
+              </div>
+              <details style="margin-top:0.5rem;font-size:0.82rem;">
+                <summary style="cursor:pointer;color:var(--danger);">Delete permanently...</summary>
+                <form method="post" action="/projects/{{ proj.id }}/delete" style="margin-top:0.45rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input class="input" name="confirmation_title" type="text" required placeholder="Type: {{ proj.title }}" style="max-width:220px;">
+                  <button type="submit" class="btn btn-sm btn-danger">Confirm Delete</button>
+                </form>
+              </details>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="color:var(--text-secondary);font-size:0.9rem;">No archived projects.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

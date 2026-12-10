@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}{{ project.title }} — Venturelume{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:1.5rem;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+    <div>
+      <a href="/dashboard" style="font-size:0.86rem;">← Back to Dashboard</a>
+      <h1 style="margin:0.25rem 0 0;">{{ project.title }}</h1>
+      <p style="margin:0.2rem 0 0;color:var(--text-secondary);font-size:0.92rem;">{{ project.one_liner }}</p>
+    </div>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+      <a href="/projects/{{ project.id }}/export?fmt=markdown" class="btn btn-sm">Export Markdown</a>
+      <a href="/projects/{{ project.id }}/export?fmt=json" class="btn btn-sm">Export JSON</a>
+    </div>
+  </div>
+
+  {% if notice %}
+    <div class="alert alert-success" role="status">{{ notice }}</div>
+  {% endif %}
+  {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <div class="workspace-grid">
+    <aside class="card">
+      <h2 style="margin-top:0;font-size:1.05rem;">Startup Modules</h2>
+      <div class="module-nav-list">
+        {% for mod in project.modules %}
+          <div class="module-nav-item {{ 'is-active' if active_module and mod.id == active_module.id else '' }} {{ 'is-outdated' if mod.is_outdated else '' }}">
+            <a href="/projects/{{ project.id }}?module={{ mod.slug }}" style="color:inherit;flex:1;">
+              {{ mod.title }}
+              {% if mod.is_custom %}<span class="badge">Custom</span>{% endif %}
+            </a>
+            <span class="badge">v{{ mod.current_version_number }}</span>
+            {% if mod.is_outdated %}
+              <form method="post" action="/projects/{{ project.id }}/modules/{{ mod.id }}/regenerate" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-sm" title="Regenerate outdated module">↻</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <hr style="border:0;border-top:1px solid var(--border-subtle);margin:1.1rem 0;">
+      <h3 style="font-size:0.98rem;margin-top:0;">Add Custom Module (Text-only)</h3>
+      <form method="post" action="/projects/{{ project.id }}/modules/custom">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-group">
+          <label class="form-label" for="custom_title">Module Title</label>
+          <input class="input" id="custom_title" name="title" type="text" required minlength="2" maxlength="120" placeholder="e.g., Campus Pilot Plan">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="custom_prompt">Focus / Instruction</label>
+          <textarea class="textarea" id="custom_prompt" name="prompt_instruction" style="min-height:70px;" placeholder="Optional custom guidance..."></textarea>
+        </div>
+        <label style="display:flex;gap:0.45rem;align-items:center;font-size:0.84rem;margin-bottom:0.5rem;">
+          <input type="checkbox" name="allow_live_research" value="true" checked>
+          Use live public research fallback if needed
+        </label>
+        <label style="display:flex;gap:0.45rem;align-items:center;font-size:0.84rem;margin-bottom:0.85rem;">
+          <input type="checkbox" name="save_as_template" value="true">
+          Save as reusable template
+        </label>
+        <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">+ Create Custom Module</button>
+      </form>
+
+      {% if custom_templates %}
+        <div style="margin-top:0.9rem;">
+          <strong style="font-size:0.82rem;color:var(--text-secondary);">Saved Templates:</strong>
+          <ul style="padding-left:1rem;margin:0.35rem 0 0;font-size:0.82rem;color:var(--text-muted);">
+            {% for t in custom_templates %}
+              <li>{{ t.title }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    </aside>
+
+    {% if active_module %}
+      {% set latest_version_num = active_module.versions | map(attribute='version_number') | max if active_module.versions else 1 %}
+      {% set displayed_version = (active_module.versions | selectattr('version_number', 'equalto', active_module.current_version_number) | first) or active_module.versions[-1] %}
+
+      <section class="card module-panel {{ 'is-outdated' if active_module.is_outdated else '' }}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.75rem;border-bottom:1px solid var(--border-subtle);padding-bottom:1rem;">
+          <div>
+            <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">
+              <h2 style="margin:0;">{{ active_module.title }}</h2>
+              <span class="badge badge-amber">v{{ displayed_version.version_number }} / {{ max_versions }} max</span>
+              {% if active_module.is_outdated %}
+                <span class="badge">Outdated • Regenerate manually</span>
+              {% endif %}
+              {% if displayed_version.version_number < latest_version_num %}
+                <span class="badge badge-cyan">Read-only old version</span>
+              {% endif %}
+            </div>
+            <small style="color:var(--text-muted);">
+              Timestamp: {{ displayed_version.created_at.strftime('%Y-%m-%d %H:%M UTC') }} • {{ displayed_version.generation_note }}
+            </small>
+          </div>
+
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/regenerate">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="use_live_research" value="true">
+              <button type="submit" class="btn btn-sm btn-primary">↻ Regenerate (New Version)</button>
+            </form>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;margin:0.85rem 0;">
+          <span style="font-size:0.84rem;color:var(--text-secondary);">Versions:</span>
+          {% for ver in active_module.versions %}
+            <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/version/{{ ver.version_number }}" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="btn btn-sm {{ 'btn-secondary' if ver.version_number == displayed_version.version_number else '' }}">
+                v{{ ver.version_number }} ({{ ver.created_at.strftime('%m/%d %H:%M') }})
+              </button>
+            </form>
+          {% endfor %}
+
+          {% if active_module.versions|length > 1 %}
+            <details style="display:inline-block;margin-left:0.5rem;">
+              <summary style="cursor:pointer;font-size:0.82rem;color:var(--danger);">Delete v{{ displayed_version.version_number }}...</summary>
+              <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/version/{{ displayed_version.version_number }}/delete" style="display:inline-flex;gap:0.4rem;align-items:center;margin-top:0.35rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="confirm_delete" value="yes">
+                <button type="submit" class="btn btn-sm btn-danger">Confirm Delete &amp; Renumber</button>
+              </form>
+            </details>
+          {% endif %}
+        </div>
+
+        <div class="card" style="background:var(--bg-elevated);margin-bottom:1.1rem;">
+          <div class="markdown-body">{{ displayed_version.content_markdown | markdown }}</div>
+        </div>
+
+        {% if active_module.source_links_json %}
+          <div style="margin-bottom:1rem;">
+            <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/toggle-sources" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="btn btn-sm">
+                {{ "Hide Research Sources" if active_module.show_sources else "Show Research Sources" }}
+              </button>
+            </form>
+            {% if active_module.show_sources %}
+              <ul style="margin:0.65rem 0 0;padding-left:1.2rem;font-size:0.86rem;color:var(--text-secondary);">
+                {% for src in active_module.source_links_json %}
+                  <li>
+                    <strong>{{ src.source }}:</strong>
+                    <a href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.title }}</a>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        {% if displayed_version.version_number == latest_version_num %}
+          <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/edit">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="version_number" value="{{ displayed_version.version_number }}">
+            <div class="form-group">
+              <label class="form-label" for="module_editor">Edit Current Version (saves in-place; does not create a new version)</label>
+              <textarea class="textarea" id="module_editor" name="content_markdown" style="min-height:190px;">{{ displayed_version.content_markdown }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Save Manual Edit</button>
+          </form>
+        {% else %}
+          <div class="alert" role="note">
+            You are viewing an older version (<strong>v{{ displayed_version.version_number }}</strong>), which is read-only. Switch to <strong>v{{ latest_version_num }}</strong> to edit manually.
+          </div>
+        {% endif %}
+
+        {% if active_module.is_custom %}
+          <hr style="border:0;border-top:1px solid var(--border-subtle);margin:1.25rem 0;">
+          <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-end;">
+            <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/rename" style="display:flex;gap:0.5rem;align-items:center;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <label class="sr-only" for="rename_custom">Rename module</label>
+              <input class="input" id="rename_custom" name="new_title" type="text" required value="{{ active_module.title }}" style="width:220px;">
+              <button type="submit" class="btn btn-sm">Rename</button>
+            </form>
+            <details>
+              <summary style="cursor:pointer;font-size:0.85rem;color:var(--danger);">Delete custom module...</summary>
+              <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/delete" style="margin-top:0.45rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="confirm_delete" value="yes">
+                <button type="submit" class="btn btn-sm btn-danger">Confirm Delete Module</button>
+              </form>
+            </details>
+          </div>
+        {% endif %}
+      </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

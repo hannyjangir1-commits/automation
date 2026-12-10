@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ theme }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Venturelume — Light the path from idea to startup.{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/venturelume.css">
+  <script src="/static/vendor/htmx.min.js" nonce="{{ csp_nonce }}" defer></script>
+  <script src="/static/js/venturelume.js" nonce="{{ csp_nonce }}" defer></script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <header class="site-header">
+    <div class="container nav-row">
+      <a href="/" class="brand" aria-label="Venturelume home">
+        <span class="brand-beacon" aria-hidden="true"></span>
+        <span>Venturelume</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        {% if user %}
+          <a href="/dashboard" class="nav-link">Dashboard</a>
+          <a href="/chat" class="nav-link">Start Chat</a>
+          <a href="/profile" class="nav-link">Profile</a>
+          <form method="post" action="/auth/signout" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-sm">Sign out</button>
+          </form>
+        {% else %}
+          <a href="/auth/signin" class="nav-link">Sign in</a>
+          <a href="/auth/signup" class="btn btn-primary btn-sm">Get Started</a>
+        {% endif %}
+        <form method="post" action="/theme" style="display:inline;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="theme" value="{{ 'light' if theme == 'dark' else 'dark' }}">
+          <input type="hidden" name="next_url" value="{{ request.url.path }}">
+          <button
+            type="submit"
+            class="btn btn-sm"
+            aria-label="Toggle color theme"
+            title="Switch to {{ 'light' if theme == 'dark' else 'dark' }} mode"
+          >
+            {{ "☀️ Light" if theme == "dark" else "🌙 Dark" }}
+          </button>
+        </form>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+      <span><strong>Venturelume</strong> — Light the path from idea to startup.</span>
+      <span>Built for technical students • English v1</span>
+    </div>
+  </footer>
+</body>
+</html>

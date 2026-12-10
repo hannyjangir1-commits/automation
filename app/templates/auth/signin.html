@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Sign In — Venturelume{% endblock %}
+{% block content %}
+<div class="container" style="max-width:460px;padding:3rem 1.25rem;">
+  <div class="card">
+    <h1 style="margin:0 0 0.35rem;">Welcome back</h1>
+    <p style="color:var(--text-secondary);margin-top:0;font-size:0.92rem;">
+      Sign in to continue building your startup modules.
+    </p>
+
+    {% if notice %}
+      <div class="alert alert-success" role="status">{{ notice }}</div>
+    {% endif %}
+    {% if error %}
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/auth/signin">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-group">
+        <label class="form-label" for="email">Email address</label>
+        <input class="input" id="email" name="email" type="email" required value="{{ form_email }}" autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input class="input" id="password" name="password" type="password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Sign In</button>
+    </form>
+
+    <div style="margin-top:0.85rem;text-align:right;font-size:0.88rem;">
+      <a href="/auth/forgot-password">Forgot password?</a>
+    </div>
+
+    {% if settings.google_oauth_enabled %}
+      <div style="text-align:center;margin:1rem 0;color:var(--text-muted);font-size:0.85rem;">or</div>
+      <a href="/auth/google/login" class="btn" style="width:100%;">Continue with Google</a>
+    {% endif %}
+
+    <p style="margin:1.1rem 0 0;font-size:0.9rem;color:var(--text-secondary);">
+      New to Venturelume? <a href="/auth/signup">Create an account</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

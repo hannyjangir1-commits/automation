@@ -1,0 +1,29 @@
+<div id="chat-messages-box" class="chat-messages" aria-live="polite">
+  {% for msg in thread.messages %}
+    <div class="msg-bubble {{ 'msg-user' if msg.role == 'user' else 'msg-assistant' }}">
+      <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:0.35rem;">
+        <strong>{{ "You" if msg.role == "user" else "Venturelume AI" }}</strong>
+        {% if msg.is_draft_fill %}<span class="badge">Draft validated</span>{% endif %}
+      </div>
+      <div class="markdown-body">{{ msg.content | markdown }}</div>
+
+      {% if msg.questions_json %}
+        <ol style="margin:0.65rem 0 0;padding-left:1.2rem;">
+          {% for q in msg.questions_json %}
+            <li style="margin-bottom:0.35rem;">{{ q }}</li>
+          {% endfor %}
+        </ol>
+      {% endif %}
+
+      {% if msg.suggested_options_json %}
+        <div class="option-chips">
+          {% for opt in msg.suggested_options_json %}
+            <button type="button" class="option-chip-btn" data-fill-message="{{ opt }}">
+              {{ opt }}
+            </button>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
