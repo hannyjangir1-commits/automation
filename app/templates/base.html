@@ -14,7 +14,7 @@
   <header class="site-header">
     <div class="container nav-row">
       <a href="/" class="brand" aria-label="Venturelume home">
-        <span class="brand-beacon" aria-hidden="true"></span>
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
         <span>Venturelume</span>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
@@ -27,6 +27,10 @@
             <button type="submit" class="btn btn-sm">Sign out</button>
           </form>
         {% else %}
+          <a href="/#how-it-works" class="nav-link nav-landing-link">How it works</a>
+          <a href="/#modules" class="nav-link nav-landing-link">Modules</a>
+          <a href="/#for-students" class="nav-link nav-landing-link">For Students</a>
+          <a href="/#about" class="nav-link nav-landing-link">About</a>
           <a href="/auth/signin" class="nav-link">Sign in</a>
           <a href="/auth/signup" class="btn btn-primary btn-sm">Get Started</a>
         {% endif %}
@@ -40,7 +44,8 @@
             aria-label="Toggle color theme"
             title="Switch to {{ 'light' if theme == 'dark' else 'dark' }} mode"
           >
-            {{ "☀️ Light" if theme == "dark" else "🌙 Dark" }}
+            <span class="theme-label">{{ "Light" if theme == "dark" else "Dark" }}</span>
+            <span class="theme-switch" aria-hidden="true"><span></span></span>
           </button>
         </form>
       </nav>

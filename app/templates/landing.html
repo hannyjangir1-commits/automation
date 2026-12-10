@@ -1,117 +1,52 @@
 {% extends "base.html" %}
 {% block title %}Venturelume — Light the path from idea to startup.{% endblock %}
 {% block content %}
-<section class="hero">
-  <div class="container hero-grid">
-    <div>
-      <span class="badge badge-amber">For technical students and builders</span>
-      <h1 class="hero-title">
-        Light the path from idea to startup.
-      </h1>
-      <p class="hero-subtitle">
-        You already know how to write the code. Venturelume turns your course project,
-        hackathon prototype, or technical idea into a validated 14-module startup blueprint
-        through a calm, chat-first workspace—no business degree required.
-      </p>
-      <div style="display:flex;gap:0.85rem;flex-wrap:wrap;">
-        {% if user %}
-          <a href="/chat" class="btn btn-primary">Open Chat Workspace</a>
-          <a href="/dashboard" class="btn">View Dashboard</a>
-        {% else %}
-          <a href="/auth/signup" class="btn btn-primary">Start Free with Your Idea</a>
-          <a href="#how-it-works" class="btn">See How It Works</a>
-        {% endif %}
+<section class="landing-hero">
+  <div class="container landing-hero-grid">
+    <div class="hero-copy reveal">
+      <p class="eyebrow">For technical students and builders</p>
+      <h1>Light the path from <span>idea to startup.</span></h1>
+      <p class="hero-lede">From technical idea to startup direction.</p>
+      <p class="hero-description">Venturelume helps technical students turn software ideas into real startup plans—through focused questions, research, and structured, actionable guidance.</p>
+      <div class="hero-actions">
+        <a href="{{ '/chat' if user else '/auth/signup' }}" class="btn btn-primary btn-large">{{ 'Open Your Workspace' if user else 'Get Started Free' }} <span aria-hidden="true">→</span></a>
+        <a href="#how-it-works" class="btn btn-ghost btn-large"><span class="play-dot" aria-hidden="true">▶</span> See How It Works</a>
       </div>
     </div>
-    <div class="card reveal">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;">
-        <span class="badge badge-cyan">Discovery preview</span>
-        <span class="badge">Chat to 14 modules</span>
-      </div>
-      <p style="margin-top:0;color:var(--text-secondary);font-size:0.94rem;">
-        <strong>Student:</strong> “We built an AI lab scheduler for our CS capstone and want to know if universities would pay for it.”
-      </p>
-      <div style="padding:0.85rem;border-radius:0.75rem;background:var(--bg-elevated);border:1px solid var(--border-subtle);font-size:0.9rem;">
-        <strong>Venturelume AI asks 4 focused questions:</strong>
-        <ol style="margin:0.5rem 0 0;padding-left:1.2rem;color:var(--text-secondary);">
-          <li>Which lab coordinator or student role wastes the most time scheduling today?</li>
-          <li>What happens right now when two lab groups collide?</li>
-          <li>Can you run a 2-week pilot in one department this semester?</li>
-          <li>What is the single smallest workflow your v1 solves?</li>
-        </ol>
-      </div>
-      <div style="margin-top:0.9rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
-        <span class="badge">Fill it yourself draft</span>
-        <span class="badge badge-amber">Convert to project</span>
+    <div class="hero-visual reveal">
+      <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-dot"></div>
+      <div class="compass"><span class="compass-needle"></span><span class="compass-center"></span></div>
+      <div class="hero-chat-card">
+        <div class="chat-card-top"><span class="mini-brand"><span></span></span><strong>Venturelume Assistant</strong><span class="idea-pill">Idea → Plan</span></div>
+        <div class="preview-message user-preview">I have a project idea: a tool that helps students prepare for technical interviews. Can this be a startup?</div>
+        <div class="preview-message assistant-preview"><span class="mini-brand"><span></span></span><div>Yes—it has startup potential. Let’s validate the problem, understand the market, define an MVP, and build a plan.<br><br>Shall we start with a few focused questions?</div></div>
+        <div class="preview-actions"><span class="preview-button primary">✓ Yes, ask me questions</span><span class="preview-button">Show the 5-step process</span></div>
       </div>
     </div>
   </div>
 </section>
 
-<section id="how-it-works" class="section">
-  <div class="container">
-    <h2 class="reveal" style="font-size:1.9rem;margin-bottom:0.5rem;">From GitHub repo to startup clarity in 3 steps</h2>
-    <p class="reveal" style="color:var(--text-secondary);margin-bottom:2rem;">
-      Designed for computer science, engineering, and science students who want real traction without MBA jargon.
-    </p>
-    <div class="grid-3">
-      <article class="card reveal">
-        <span class="badge badge-amber">01 • Chat First</span>
-        <h3>Adaptive Discovery</h3>
-        <p style="color:var(--text-secondary);">
-          Start talking naturally. Venturelume asks 1–10 initial questions, adapts with 1–3 follow-ups,
-          offers 2–3 possible directions when you're unsure, and lets you hit <strong>Fill it yourself</strong> to review a smart draft.
-        </p>
-      </article>
-      <article class="card reveal">
-        <span class="badge badge-cyan">02 • Convert Anytime</span>
-        <h3>14 Structured Modules</h3>
-        <p style="color:var(--text-secondary);">
-          Your chat converts into the Chatbot module and lights up 14 structured startup modules—from Problem &amp; Target Customer to MVP Scope, Financial Planning, and Execution Roadmap.
-        </p>
-      </article>
-      <article class="card reveal">
-        <span class="badge">03 • You Stay in Control</span>
-        <h3>Independent Versioning</h3>
-        <p style="color:var(--text-secondary);">
-          Manual edits never clobber history. Each module holds up to 3 independent versions, marks downstream modules outdated gently instead of auto-rewriting, and exports cleanly to Markdown or JSON.
-        </p>
-      </article>
+<section id="how-it-works" class="workflow-section">
+  <div class="container"><h2 class="section-title reveal">A clear 5-step workflow from idea to plan</h2>
+    <div class="workflow-track reveal">
+      <div class="workflow-step active"><span>↗</span><strong>1. Idea</strong><small>Start with your software idea.</small></div><i>›</i>
+      <div class="workflow-step"><span>?</span><strong>2. Questions</strong><small>Clarify the problem, users, and goals.</small></div><i>›</i>
+      <div class="workflow-step"><span>▥</span><strong>3. Research</strong><small>Get relevant market and competitor insights.</small></div><i>›</i>
+      <div class="workflow-step"><span>▱</span><strong>4. Modules</strong><small>Generate key startup plans in focused modules.</small></div><i>›</i>
+      <div class="workflow-step amber"><span>⚑</span><strong>5. Roadmap</strong><small>Turn insights into a clear next step.</small></div>
     </div>
   </div>
 </section>
 
-<section class="section">
-  <div class="container">
-    <h2 class="reveal" style="font-size:1.75rem;margin-bottom:1.25rem;">Every startup pillar, translated into builder language</h2>
-    <div class="module-chip-grid reveal">
-      <div class="module-chip">Startup Idea</div>
-      <div class="module-chip">Problem &amp; Target Customer</div>
-      <div class="module-chip">Business Model Canvas</div>
-      <div class="module-chip">Market Analysis</div>
-      <div class="module-chip">Competitor Analysis</div>
-      <div class="module-chip">Idea Validation</div>
-      <div class="module-chip">Customer Interviews</div>
-      <div class="module-chip">Technology Stack</div>
-      <div class="module-chip">MVP Scope</div>
-      <div class="module-chip">Financial Planning</div>
-      <div class="module-chip">Marketing &amp; Launch Plan</div>
-      <div class="module-chip">Execution Roadmap</div>
-      <div class="module-chip">Startup Blueprint</div>
-      <div class="module-chip">Chatbot + Custom Modules</div>
-    </div>
+<section id="modules" class="modules-section">
+  <div class="container modules-layout">
+    <div class="modules-intro reveal"><h2>Explore the startup modules</h2><p>Turn your idea into a complete, structured startup plan. Each module focuses on a key part of the journey.</p></div>
+    <div class="module-browser reveal"><div class="module-list"><button class="module-tab active">⌁ <span>Startup Idea</span></button><button class="module-tab">▥ <span>Market Analysis</span></button><button class="module-tab">◇ <span>MVP Scope</span></button><button class="module-tab">▱ <span>Technology Stack</span></button><button class="module-tab">⚑ <span>Execution Roadmap</span></button></div><div class="module-preview"><div class="module-preview-head"><div><h3>Startup Idea</h3><p>Define and refine your startup concept with clarity.</p></div><span>Module 1 / 5</span></div><div class="module-flow"><div><small>Your idea</small><p>A platform that helps students prepare for technical interviews with personalized practice.</p></div><b>→</b><div class="output-card"><small>Output (example)</small><p>✓ Clear problem and target users<br>✓ Refined solution and key value<br>✓ Initial positioning for the market</p></div></div><div class="carousel-dots"><b>‹</b><span class="active"></span><span></span><span></span><span></span><b>›</b></div></div></div>
+    <aside class="module-benefits reveal"><div class="benefit"><span>▱</span><div><h3>Built for technical minds</h3><p>Business concepts are translated into simple language, so you can focus on decisions, not jargon.</p></div></div><div class="benefit"><span>☷</span><div><h3>You stay in control</h3><p>See the assumptions behind each recommendation, check the evidence, keep multiple versions, and manually regenerate any module.</p></div></div></aside>
   </div>
 </section>
 
-<section class="section">
-  <div class="container card reveal" style="text-align:center;padding:2.5rem 1.5rem;">
-    <h2 style="margin-top:0;font-size:2rem;">Ready to turn your course project into a startup?</h2>
-    <p style="color:var(--text-secondary);max-width:56ch;margin:0 auto 1.5rem;">
-      Explore our seeded sample project—<em>a platform helping technical students turn course projects into startup opportunities</em>—or launch your own chat in seconds.
-    </p>
-    <a href="{{ '/chat' if user else '/auth/signup' }}" class="btn btn-primary">
-      {{ 'Start Chatting' if user else 'Create Free Account' }}
-    </a>
-  </div>
-</section>
+<section id="for-students" class="student-section"><div class="container student-layout"><div class="student-copy reveal"><h2>How technical students use Venturelume</h2><p>Real, practical ways to move from a tech idea to a startup plan.</p></div><div class="student-cards"><article class="student-card reveal"><span>⌘</span><div><h3>Validate a project idea</h3><p>Check if your software idea solves a real problem and has startup potential.</p></div></article><article class="student-card reveal"><span>⌂</span><div><h3>Turn a course project into a startup</h3><p>Go beyond a class submission with market insights, an MVP plan, and a clear next step.</p></div></article><article class="student-card reveal"><span>♧</span><div><h3>Prepare for competitions or incubators</h3><p>Create a structured, credible plan you can use for hackathons, startup programs, or pitch reviews.</p></div></article></div></div></section>
+
+<section id="about" class="landing-cta"><div class="container cta-panel reveal"><div><h2>Start building with <span>clarity</span></h2><p>From technical idea to startup direction.</p></div><a href="{{ '/chat' if user else '/auth/signup' }}" class="btn btn-primary btn-large">{{ 'Start Chatting' if user else 'Get Started Free' }} <span aria-hidden="true">→</span></a><div class="cta-path" aria-hidden="true"><span></span></div></div></section>
 {% endblock %}
