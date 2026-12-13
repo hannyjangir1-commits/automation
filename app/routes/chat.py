@@ -18,12 +18,14 @@ from app.routes.deps import (
 )
 from app.services.chat import (
     ChatRuleError,
+    build_thread_recommendation,
     convert_thread_to_project,
     create_chat_thread,
     draft_answer_for_thread,
     get_owned_thread,
     list_user_threads,
     send_chat_message,
+    update_thread_facts,
 )
 from app.services.projects import ProjectRuleError
 
@@ -81,6 +83,7 @@ async def chat_view(
         )
 
     threads = await list_user_threads(db, user.id)
+    recommendation = build_thread_recommendation(thread)
     return templates.TemplateResponse(
         request,
         "chat.html",
@@ -90,6 +93,7 @@ async def chat_view(
             user,
             thread=thread,
             threads=threads,
+            recommendation=recommendation,
             notice=notice,
             error=error,
         ),
@@ -129,7 +133,14 @@ async def chat_send_message(
         return templates.TemplateResponse(
             request,
             "partials/chat_messages.html",
-            base_template_context(request, settings, user, thread=thread),
+            base_template_context(
+                request,
+                settings,
+                user,
+                thread=thread,
+                recommendation=build_thread_recommendation(thread),
+                hx_oob=True,
+            ),
         )
     return RedirectResponse(url=f"/chat/{thread_id}", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -156,21 +167,70 @@ async def chat_draft_fill(
     return JSONResponse({"drafted_answer": draft_text, "validation_note": note})
 
 
+@router.post("/{thread_id}/facts")
+async def chat_update_facts(
+    thread_id: str,
+    fact_idea: str = Form(""),
+    fact_problem: str = Form(""),
+    fact_target_customer: str = Form(""),
+    fact_key_assumption: str = Form(""),
+    user: User = Depends(require_user),
+    db: AsyncSession = Depends(get_db),
+) -> RedirectResponse:
+    """Persist founder edits to the editable discovery brief summary."""
+    try:
+        await update_thread_facts(
+            db,
+            user_id=user.id,
+            thread_id=thread_id,
+            facts_patch={
+                "idea": fact_idea,
+                "problem": fact_problem,
+                "target_customer": fact_target_customer,
+                "key_assumption": fact_key_assumption,
+            },
+        )
+    except ChatRuleError as exc:
+        return RedirectResponse(
+            url=f"/chat/{thread_id}?error={quote_plus(str(exc))}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url=f"/chat/{thread_id}?notice=Discovery+brief+saved",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
 @router.post("/{thread_id}/convert")
 async def chat_convert_to_project(
     request: Request,
     thread_id: str,
     project_title: str = Form(""),
+    fact_idea: str = Form(""),
+    fact_problem: str = Form(""),
+    fact_target_customer: str = Form(""),
+    fact_key_assumption: str = Form(""),
     user: User = Depends(require_user),
     db: AsyncSession = Depends(get_db),
 ) -> RedirectResponse:
     """Convert chat conversation into a project (or ask clarifying questions if insufficient info)."""
+    edited_facts: dict[str, str] = {}
+    if fact_idea.strip():
+        edited_facts["idea"] = fact_idea
+    if fact_problem.strip():
+        edited_facts["problem"] = fact_problem
+    if fact_target_customer.strip():
+        edited_facts["target_customer"] = fact_target_customer
+    if fact_key_assumption.strip():
+        edited_facts["key_assumption"] = fact_key_assumption
+
     try:
         converted, project, _thread, message = await convert_thread_to_project(
             db,
             user_id=user.id,
             thread_id=thread_id,
             custom_project_title=project_title,
+            edited_facts=edited_facts or None,
         )
     except (ChatRuleError, ProjectRuleError) as exc:
         return RedirectResponse(

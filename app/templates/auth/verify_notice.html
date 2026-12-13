@@ -1,13 +1,65 @@
 {% extends "base.html" %}
 {% block title %}Email Verification — Venturelume{% endblock %}
 {% block content %}
-<div class="container" style="max-width:480px;padding:3rem 1.25rem;">
-  <div class="card">
-    <h1 style="margin-top:0;">Email Verification</h1>
-    <div class="alert {{ 'alert-success' if success else 'alert-error' }}" role="status">
-      {{ message }}
+<section class="p1-auth-shell">
+  <div class="p1-auth-wave p1-auth-wave--left" aria-hidden="true"></div>
+  <div class="p1-auth-wave p1-auth-wave--right" aria-hidden="true"></div>
+
+  <div class="container p1-auth-center">
+    <div class="p1-auth-card">
+      {% if state == "verified" %}
+        <div class="p1-status-icon is-success" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h1>Your email is verified.</h1>
+        <div class="alert alert-success" role="status">{{ message }}</div>
+        <div class="p1-auth-stack-actions">
+          <a href="{{ next_href or '/dashboard' }}" class="btn btn-primary btn-large p1-auth-submit">
+            {{ next_label or 'Go to Dashboard' }}
+          </a>
+          {% if user %}
+            <a href="/auth/signin" class="p1-auth-text-link">Sign in with another account</a>
+          {% endif %}
+        </div>
+      {% elif state == "pending" %}
+        <div class="p1-status-icon {{ 'is-warning' if pending_unavailable else '' }}" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <path d="m4 7 8 6 8-6"/>
+          </svg>
+        </div>
+        <h1>{{ pending_heading or 'Check your inbox.' }}</h1>
+        <p class="p1-auth-sub">{{ message }}</p>
+        <div class="p1-auth-stack-actions">
+          <a href="{{ '/dashboard' if user else '/auth/signin' }}" class="btn btn-primary btn-large p1-auth-submit">
+            {{ 'Continue to Dashboard' if user else 'Back to Sign In' }}
+          </a>
+          {% if user %}
+            <a href="/auth/signin" class="p1-auth-text-link">Return to sign in</a>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="p1-status-icon is-warning" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 8v5M12 16.5h.01" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h1>Verification link expired or invalid</h1>
+        <div class="alert alert-error" role="alert" tabindex="-1" data-autofocus-error="true">{{ message }}</div>
+        <p class="p1-auth-sub">
+          Verification links expire after 24 hours and can only be used once.
+        </p>
+        <div class="p1-auth-stack-actions">
+          <a href="/auth/signin" class="btn btn-primary btn-large p1-auth-submit">Back to Sign In</a>
+          {% if user %}
+            <a href="/dashboard" class="p1-auth-text-link">Continue to Dashboard</a>
+          {% endif %}
+        </div>
+      {% endif %}
     </div>
-    <a href="/dashboard" class="btn btn-primary">Go to Dashboard</a>
   </div>
-</div>
+</section>
 {% endblock %}

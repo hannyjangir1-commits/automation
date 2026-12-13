@@ -49,12 +49,16 @@ def test_secret_redacting_log_filter() -> None:
         level=logging.INFO,
         pathname=__file__,
         lineno=1,
-        msg="Calling with AIzaSyDummySecretValue1234567890 and Bearer abcdef",
+        msg=(
+            "Calling with AIzaSyDummySecretValue1234567890, "
+            "xkeysib-mocked-secret-key-987654321, and Bearer abcdef"
+        ),
         args=(),
         exc_info=None,
     )
     filt.filter(rec)
     assert "AIza" not in rec.msg
+    assert "xkeysib-" not in rec.msg
     assert "Bearer abcdef" not in rec.msg
     assert "[REDACTED]" in rec.msg
 

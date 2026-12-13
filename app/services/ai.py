@@ -1,8 +1,11 @@
 """AI orchestration with Gemini free-tier primary, pluggable free fallbacks, and injection guards."""
 
+import asyncio
 import json
 import logging
 import re
+import time
+from collections import defaultdict, deque
 from typing import Any, TypeVar
 
 import httpx
@@ -69,14 +72,141 @@ def _extract_question_count(user_text: str, default_count: int, max_count: int) 
     return default_count, False
 
 
+def classify_non_substantive_input(text: str) -> str | None:
+    """Detect skip, unknown, or no-idea brainstorm messages so they never pollute founder facts."""
+    lower = text.strip().lower()
+    if not lower:
+        return "unknown"
+
+    normalized = lower.replace("’", "'")
+    if (
+        normalized in {"skip", "pass", "next"}
+        or normalized.startswith("skip ")
+        or "skip this question" in normalized
+        or "move to the next discovery focus" in normalized
+    ):
+        return "skip"
+
+    no_idea_markers = (
+        "don't have a startup idea",
+        "do not have a startup idea",
+        "no startup idea",
+        "no idea yet",
+        "help me brainstorm",
+        "brainstorm from my",
+        "find an idea from my",
+    )
+    if any(marker in normalized for marker in no_idea_markers):
+        return "no_idea"
+
+    unknown_markers = (
+        "i don't know",
+        "don't know",
+        "i'm not sure",
+        "im not sure",
+        "not sure",
+        "unsure",
+        "can you suggest",
+        "suggest 2-3",
+        "suggest 2–3",
+        "what should i",
+        "no idea",
+    )
+    if len(normalized.split()) < 6 and any(m in normalized for m in ("help", "maybe", "idea?")):
+        return "unknown"
+    if any(marker in normalized for marker in unknown_markers):
+        return "unknown"
+
+    return None
+
+
+class FreeTierAIQuotaGuard:
+    """Enforces zero-cost AI API call quotas (per-user hourly, global daily, and upstream cooldown)."""
+
+    def __init__(self) -> None:
+        self._user_calls: dict[str, deque[float]] = defaultdict(deque)
+        self._global_calls: deque[float] = deque()
+        self._cooldowns: dict[str, float] = {}
+        self._lock = asyncio.Lock()
+
+    async def try_acquire(
+        self,
+        quota_key: str,
+        *,
+        user_hourly_limit: int,
+        global_daily_limit: int,
+    ) -> tuple[bool, str]:
+        now = time.monotonic()
+        hour_cutoff = now - 3600
+        day_cutoff = now - 86400
+        async with self._lock:
+            user_bucket = self._user_calls[quota_key]
+            while user_bucket and user_bucket[0] <= hour_cutoff:
+                user_bucket.popleft()
+            while self._global_calls and self._global_calls[0] <= day_cutoff:
+                self._global_calls.popleft()
+
+            if user_hourly_limit <= 0 or len(user_bucket) >= user_hourly_limit:
+                return False, "Hourly free-tier AI quota reached; using zero-cost local structured mode."
+            if global_daily_limit <= 0 or len(self._global_calls) >= global_daily_limit:
+                return False, "Daily free-tier AI quota reached; using zero-cost local structured mode."
+
+            user_bucket.append(now)
+            self._global_calls.append(now)
+            return True, ""
+
+    async def is_provider_cooled_down(self, provider: str) -> bool:
+        now = time.monotonic()
+        async with self._lock:
+            until = self._cooldowns.get(provider, 0.0)
+            if until > now:
+                return True
+            self._cooldowns.pop(provider, None)
+            return False
+
+    async def mark_provider_cooldown(self, provider: str, seconds: int) -> None:
+        if seconds <= 0:
+            return
+        until = time.monotonic() + seconds
+        async with self._lock:
+            current = self._cooldowns.get(provider, 0.0)
+            if until > current:
+                self._cooldowns[provider] = until
+
+    async def reset(self) -> None:
+        async with self._lock:
+            self._user_calls.clear()
+            self._global_calls.clear()
+            self._cooldowns.clear()
+
+
+ai_quota_guard = FreeTierAIQuotaGuard()
+
+
 class AIService:
     """Stateless AI service prioritizing Gemini free tier with safe structured fallbacks."""
 
     def __init__(
-        self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None
+        self,
+        settings: Settings,
+        transport: httpx.AsyncBaseTransport | None = None,
+        *,
+        quota_key: str = "global",
     ) -> None:
         self.settings = settings
         self.transport = transport
+        self.quota_key = quota_key or "global"
+        self.last_quota_notice: str = ""
+
+    def _has_configured_live_provider(self) -> bool:
+        if self.settings.gemini_api_key.get_secret_value().strip():
+            return True
+        fallback = self.settings.ai_fallback_provider.strip().lower()
+        if fallback == "huggingface" and self.settings.hf_api_key.get_secret_value().strip():
+            return True
+        return bool(
+            fallback == "deepseek" and self.settings.deepseek_api_key.get_secret_value().strip()
+        )
 
     async def _call_gemini_json(
         self,
@@ -85,7 +215,7 @@ class AIService:
         schema_model: type[TModel],
     ) -> TModel | None:
         api_key = self.settings.gemini_api_key.get_secret_value().strip()
-        if not api_key:
+        if not api_key or await ai_quota_guard.is_provider_cooled_down("gemini"):
             return None
 
         url = _GEMINI_ENDPOINT.format(model=self.settings.gemini_model)
@@ -108,6 +238,18 @@ class AIService:
                     },
                     json=payload,
                 )
+            if resp.status_code in {402, 429}:
+                cooldown = max(1, self.settings.ai_provider_cooldown_seconds)
+                await ai_quota_guard.mark_provider_cooldown("gemini", cooldown)
+                self.last_quota_notice = (
+                    "Upstream free-tier AI quota is temporarily rate-limited; using zero-cost local structured mode."
+                )
+                logger.warning(
+                    "Gemini API returned quota status %s; entering %ss cooldown.",
+                    resp.status_code,
+                    cooldown,
+                )
+                return None
             if resp.status_code >= 400:
                 logger.warning("Gemini API returned status %s; trying fallback.", resp.status_code)
                 return None
@@ -134,6 +276,7 @@ class AIService:
 
     async def _call_openai_compat_json(
         self,
+        provider_name: str,
         endpoint: str,
         api_key: str,
         model: str,
@@ -141,7 +284,7 @@ class AIService:
         user_prompt: str,
         schema_model: type[TModel],
     ) -> TModel | None:
-        if not api_key:
+        if not api_key or await ai_quota_guard.is_provider_cooled_down(provider_name):
             return None
         try:
             async with httpx.AsyncClient(timeout=20.0, transport=self.transport) as client:
@@ -161,6 +304,13 @@ class AIService:
                         ],
                     },
                 )
+            if resp.status_code in {402, 429}:
+                cooldown = max(1, self.settings.ai_provider_cooldown_seconds)
+                await ai_quota_guard.mark_provider_cooldown(provider_name, cooldown)
+                self.last_quota_notice = (
+                    "Upstream free-tier AI quota is temporarily rate-limited; using zero-cost local structured mode."
+                )
+                return None
             if resp.status_code >= 400:
                 return None
             data = resp.json()
@@ -176,16 +326,30 @@ class AIService:
         user_prompt: str,
         schema_model: type[TModel],
     ) -> TModel | None:
+        self.last_quota_notice = ""
         if self.settings.app_env == "test" and not self.transport:
+            return None
+        if not self._has_configured_live_provider():
+            return None
+
+        allowed, quota_msg = await ai_quota_guard.try_acquire(
+            self.quota_key,
+            user_hourly_limit=self.settings.ai_user_hourly_quota,
+            global_daily_limit=self.settings.ai_global_daily_quota,
+        )
+        if not allowed:
+            self.last_quota_notice = quota_msg
             return None
 
         result = await self._call_gemini_json(system_prompt, user_prompt, schema_model)
         if result is not None:
+            self.last_quota_notice = ""
             return result
 
         fallback = self.settings.ai_fallback_provider.strip().lower()
         if fallback == "huggingface":
-            return await self._call_openai_compat_json(
+            hf_res = await self._call_openai_compat_json(
+                "huggingface",
                 _HF_ENDPOINT,
                 self.settings.hf_api_key.get_secret_value().strip(),
                 self.settings.hf_model,
@@ -193,8 +357,12 @@ class AIService:
                 user_prompt,
                 schema_model,
             )
+            if hf_res is not None:
+                self.last_quota_notice = ""
+            return hf_res
         if fallback == "deepseek":
-            return await self._call_openai_compat_json(
+            ds_res = await self._call_openai_compat_json(
+                "deepseek",
                 _DEEPSEEK_ENDPOINT,
                 self.settings.deepseek_api_key.get_secret_value().strip(),
                 self.settings.deepseek_model,
@@ -202,6 +370,9 @@ class AIService:
                 user_prompt,
                 schema_model,
             )
+            if ds_res is not None:
+                self.last_quota_notice = ""
+            return ds_res
         return None
 
     async def run_chat_turn(
@@ -251,13 +422,18 @@ class AIService:
             return ai_result
 
         # Deterministic structured fallback when offline / rate-limited / testing
-        return self._deterministic_chat_fallback(
+        fallback_turn = self._deterministic_chat_fallback(
             safe_input=safe_input,
             collected_facts=collected_facts,
             current_stage=current_stage,
             desired_count=desired_count,
             explicit_count=explicit_count,
         )
+        if self.last_quota_notice:
+            fallback_turn.assistant_message = (
+                f"{fallback_turn.assistant_message}\n\nNote: {self.last_quota_notice}"
+            )
+        return fallback_turn
 
     def _deterministic_chat_fallback(
         self,
@@ -268,61 +444,106 @@ class AIService:
         desired_count: int,
         explicit_count: bool = False,
     ) -> ChatTurnAIOutput:
-        lower = safe_input.lower()
         facts = dict(collected_facts)
-        if len(safe_input) > 15 and "idea" not in facts:
-            facts["idea"] = safe_input[:300]
-        elif len(safe_input) > 15 and "problem" not in facts:
-            facts["problem"] = safe_input[:300]
-        elif len(safe_input) > 15 and "target_customer" not in facts:
-            facts["target_customer"] = safe_input[:300]
+        intent = classify_non_substantive_input(safe_input)
 
-        ambiguous = len(safe_input.split()) < 6 or any(
-            marker in lower for marker in ("not sure", "maybe", "help", "idea?", "what should")
-        )
+        # Never record Skip / I don't know / No-idea starter text as a real founder fact
+        if intent is None and len(safe_input.split()) >= 3:
+            if len(safe_input) > 12 and "idea" not in facts:
+                facts["idea"] = safe_input[:300]
+            elif len(safe_input) > 12 and "problem" not in facts:
+                facts["problem"] = safe_input[:300]
+            elif len(safe_input) > 12 and "target_customer" not in facts:
+                facts["target_customer"] = safe_input[:300]
+
+        ambiguous = intent in {"unknown", "no_idea"} or (len(safe_input.split()) < 6 and intent is None)
         possible_answers: list[str] = []
         if ambiguous:
-            possible_answers = [
-                "Turn a university course or capstone project into a student-facing SaaS tool.",
-                "Build a developer productivity tool solving a workflow pain we hit in labs.",
-                "Launch a campus marketplace or peer service validated with 10 student interviews.",
-            ]
+            if facts.get("idea"):
+                possible_answers = [
+                    "Assumption option: Focus on one specific daily user pain for your concept.",
+                    "Assumption option: Test demand by interviewing 10–15 prospective users first.",
+                    "Assumption option: Keep the first pilot small enough to test without extra hardware.",
+                ]
+            else:
+                possible_answers = [
+                    "Campus utility idea (e.g., SeatScout library desk availability via QR check-ins).",
+                    "Lab / coursework workflow helper built around Python skills you already use.",
+                    "Start by listing a recurring student annoyance on campus and interviewing 5 classmates.",
+                ]
 
         initial_pool = [
             "What core problem does your project solve, and who feels that pain weekly?",
-            "Who is your very first target user (e.g., CS students, lab teams, local clinics)?",
-            "What have you already built technically (prototype, repo, dataset, or class demo)?",
-            "How do your target users currently solve this problem without your product?",
-            "Why would someone switch to your solution or pay for it after trying it once?",
-            "How could you test demand with 5–10 real users in the next 7 days?",
-            "What core feature must exist in version 1 for the product to deliver real value?",
-            "What constraints do you have (time per week, cloud budget, team size)?",
-            "Would this work best as a self-serve web app, CLI/developer tool, or campus pilot?",
-            "What single milestone in 30 days would prove this project deserves to become a startup?",
+            "Who is your very first target user (for example, commuter students or lab teams)?",
+            "What have you already built technically (prototype, script, dataset, or class demo)?",
+            "How do your target users currently work around this problem without your product?",
+            "What single assumption must be true for users to try your MVP this week?",
+            "How could you test demand with 5–15 real users before writing more code?",
+            "What core feature must exist in v1 for a single-location pilot to work?",
+            "What constraints do you have (hours per week, free-tier hosting, team size)?",
+            "Would this start best as a mobile-friendly web app, CLI tool, or focused campus pilot?",
+            "What single milestone in 14 days would show this problem is worth solving?",
         ]
         followup_pool = [
-            "What specific user group would feel the biggest relief from your MVP on day one?",
-            "What simple pricing or free-to-paid path makes sense for your first 20 users?",
-            "What is the smallest clickable or runnable prototype you can ship this week?",
+            "What specific user group experiences this problem most urgently on a typical week?",
+            "What is the smallest testable v1 workflow you can pilot with 10–15 users first?",
+            "Which assumption in your brief still needs real user interviews before building?",
         ]
+
+        if intent == "no_idea":
+            q_count = desired_count if explicit_count else 1
+            questions = [
+                "What technical skills (such as Python, web apps, or data) do you enjoy using, "
+                "and what everyday campus or study frustration do you want to explore?",
+                *initial_pool[1:],
+            ][:q_count]
+            return ChatTurnAIOutput(
+                assistant_message=(
+                    "No startup idea needed yet. Let's start from your technical skills and a real "
+                    "problem around you (generated suggestions below are unvalidated starting options):"
+                ),
+                questions=questions,
+                possible_answers=possible_answers,
+                stage="initial",
+                extracted_facts=facts,
+                ready_to_convert=False,
+            )
+
+        if intent in {"skip", "unknown"}:
+            q_count = desired_count if explicit_count else 1
+            pool = initial_pool[1:] if current_stage == "initial" else followup_pool
+            questions = (pool + initial_pool)[:q_count]
+            msg = (
+                "No problem—let's move to the next discovery angle."
+                if intent == "skip"
+                else "That is completely fine at this stage. Here are a few concrete options to pick from or adjust (assumptions only):"
+            )
+            return ChatTurnAIOutput(
+                assistant_message=msg,
+                questions=questions,
+                possible_answers=possible_answers if intent == "unknown" else [],
+                stage="followup" if facts else current_stage,
+                extracted_facts=facts,
+                ready_to_convert=len(facts) >= 2,
+            )
 
         if current_stage == "initial":
             questions = initial_pool[:desired_count]
             next_stage = "followup"
             ready = len(facts) >= 3
             msg = (
-                "Great starting point! Let's turn your technical thinking into clear startup blocks. "
-                "Answer whichever questions fit best (or click **Fill it yourself** for a draft)."
+                "Great starting point! Let's turn your technical context into clear startup blocks. "
+                "Answer what fits best, or use **Draft an answer** to review an assumption."
             )
         else:
             extended_followup = followup_pool + initial_pool
             q_limit = desired_count if explicit_count else min(desired_count, 3)
             questions = extended_followup[:q_limit]
-            ready = len(facts) >= 2 or len(safe_input) >= 40
+            ready = len(facts) >= 2 or (intent is None and len(safe_input) >= 40)
             next_stage = "ready" if ready else "followup"
             msg = (
-                "That sharpens the picture. Here are quick follow-up questions to strengthen your "
-                "startup foundation — or convert to a full Venturelume project whenever ready."
+                "That sharpens the picture. Answer the follow-up below, or convert to a structured "
+                "project workspace whenever you are ready."
             )
 
         return ChatTurnAIOutput(
@@ -344,7 +565,7 @@ class AIService:
         """Draft a concrete student-friendly answer for validation when 'Fill it yourself' is used."""
         system_prompt = (
             "You help technical students articulate business answers from their technical ideas. "
-            "Draft a crisp, realistic answer for the student to review and validate. "
+            "Explicitly label generated assumptions as unverified drafts for the founder to check. "
             "Return JSON with keys: drafted_answer (string), validation_note (string)."
         )
         user_prompt = json.dumps(
@@ -358,18 +579,30 @@ class AIService:
         if ai_result is not None:
             return ai_result
 
-        idea_hint = collected_facts.get(
-            "idea",
-            "a platform helping technical students turn course projects into startup opportunities",
+        idea_hint = collected_facts.get("idea", "").strip()
+        customer_hint = collected_facts.get("target_customer", "").strip() or (
+            "university students feeling this problem weekly (assumption)"
         )
+        if idea_hint:
+            drafted = (
+                f"Draft assumption (unvalidated): For {idea_hint}, our initial target users are {customer_hint}. "
+                "Instead of building automation immediately, we will run a small manual test and interview "
+                "10–15 target users to verify whether the pain is frequent enough to solve."
+            )
+        else:
+            drafted = (
+                "Draft assumption (unvalidated starting example): Using my Python and web development skills, "
+                "focus on a specific campus frustration such as helping commuter students find open quiet library "
+                "desks via simple timestamped QR check-ins at one library after interviewing 15 students."
+            )
+        note = (
+            "Generated assumption for validation — edit every detail to match real users before sending."
+        )
+        if self.last_quota_notice:
+            note = f"{self.last_quota_notice} {note}"
         return DraftFillAIOutput(
-            drafted_answer=(
-                f"We are building {idea_hint}. Our first users are technical university students "
-                "who finish strong capstone or hackathon projects but don't know how to validate "
-                "demand, scope an MVP, or pitch early users. Today they let repos go stale on "
-                "GitHub; we guide them from codebase to validated startup blueprint in one evening."
-            ),
-            validation_note="Drafted from your conversation context — edit any detail before sending.",
+            drafted_answer=drafted,
+            validation_note=note,
         )
 
     async def synthesize_module(
@@ -427,27 +660,29 @@ class AIService:
             if project_knowledge
             else (
                 project_one_liner
-                or "Course project converted into a structured startup opportunity."
+                or "Project context captured from your workspace."
             )
         )
         content = (
             f"## {safe_title}\n\n"
-            f"**Project Focus:** {safe_project}\n\n"
-            f"### Core Synthesis\n"
+            f"- **Project Focus:** {safe_project}\n"
             f"- **Grounded Context:** {knowledge_bullet}\n"
-            f"- **Student Founder Action:** Translate technical capabilities into measurable user "
-            f"outcomes before writing extra infrastructure.\n"
-            f"- **Next 7-Day Checkpoint:** Validate one assumption with 5 target users and log the "
-            f"evidence back into this module."
+            f"- **Assumption (unvalidated):** Start with the smallest single-location or manual pilot "
+            f"before building automation.\n"
+            f"- **Next Verification Step:** Interview 10–15 target users and log anonymized findings "
+            f"before acting on generated assumptions."
             f"{research_note}"
         )
+        summary_note = (
+            "Generated draft + public research (unvalidated)"
+            if used_research
+            else "Generated draft from project knowledge (unvalidated)"
+        )
+        if self.last_quota_notice:
+            summary_note = f"{summary_note} — {self.last_quota_notice}"
         return ModuleSynthesisAIOutput(
             content_markdown=content,
-            summary_note=(
-                "Synthesized from project knowledge + public research"
-                if used_research
-                else "Synthesized from project knowledge"
-            ),
+            summary_note=summary_note,
             used_external_research=used_research,
         )
 
@@ -487,9 +722,12 @@ class AIService:
             return ai_result
         return ModuleChatAIOutput(
             assistant_message=(
-                f"I can help refine {module_title}. Your question is noted, but the configured "
-                "free AI provider did not return a response. Review the current output and use "
-                "the regeneration brief only after confirming the change you want."
+                self.last_quota_notice
+                or (
+                    f"I can help refine {module_title}. Your question is noted, but the configured "
+                    "free AI provider did not return a response. Review the current output and use "
+                    "the regeneration brief only after confirming the change you want."
+                )
             ),
             suggested_instruction=safe_question,
             can_apply=True,

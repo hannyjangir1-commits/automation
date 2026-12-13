@@ -1,130 +1,327 @@
 {% extends "base.html" %}
 {% block title %}Dashboard — Venturelume{% endblock %}
 {% block content %}
-<div class="container dashboard-shell" data-tour-active="{{ 'true' if tour_active else 'false' }}" style="padding:2rem 1.25rem 3rem;">
-  <div class="dashboard-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
-    <div>
-      <h1 style="margin:0;">Your Startup Workspace</h1>
-      <p style="margin:0.25rem 0 0;color:var(--text-secondary);font-size:0.94rem;">
-        Working: <strong>{{ working_projects|length }}/{{ max_working }}</strong> •
-        Pinned: <strong>{{ pinned_count }}/{{ max_pinned }}</strong> •
-        Archived: <strong>{{ archived_projects|length }}/{{ max_archived }}</strong>
-      </p>
-    </div>
-    <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
-      <form method="post" action="/chat/new">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn btn-primary" data-tour="start-chat">+ Start Chat Discovery</button>
-      </form>
-    </div>
-  </div>
-
-  {% if notice %}
-    <div class="alert alert-success" role="status">{{ notice }}</div>
-  {% endif %}
-  {% if error %}
-    <div class="alert alert-error" role="alert">{{ error }}</div>
-  {% endif %}
-
-  <section aria-labelledby="working-heading" style="margin-bottom:2rem;" data-tour="projects">
-    <h2 id="working-heading">Working Projects</h2>
-    {% if working_projects %}
-      <div class="grid-2">
-        {% for proj in working_projects %}
-          <article class="card">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;">
-              <div>
-                <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.45rem;">
-                  {% if proj.is_pinned %}<span class="badge badge-amber">Pinned</span>{% endif %}
-                  {% if proj.is_seed %}<span class="badge badge-cyan">Sample Idea</span>{% endif %}
-                </div>
-                <h3 style="margin:0;"><a href="/projects/{{ proj.id }}">{{ proj.title }}</a></h3>
-              </div>
-              <a href="/projects/{{ proj.id }}" class="btn btn-sm btn-primary">Open</a>
-            </div>
-            <p style="color:var(--text-secondary);font-size:0.9rem;margin:0.65rem 0;">
-              {{ proj.one_liner or "No one-liner yet." }}
-            </p>
-            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.85rem;">
-              <form method="post" action="/projects/{{ proj.id }}/pin">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button type="submit" class="btn btn-sm">{{ "Unpin" if proj.is_pinned else "Pin" }}</button>
-              </form>
-              <form method="post" action="/projects/{{ proj.id }}/duplicate">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button type="submit" class="btn btn-sm">Duplicate</button>
-              </form>
-              <form method="post" action="/projects/{{ proj.id }}/archive">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button type="submit" class="btn btn-sm">Archive</button>
-              </form>
-              <a href="/projects/{{ proj.id }}/export?fmt=markdown" class="btn btn-sm">Export MD</a>
-            </div>
-
-            <details style="margin-top:0.9rem;font-size:0.85rem;">
-              <summary style="cursor:pointer;color:var(--danger);">Delete project...</summary>
-              <form method="post" action="/projects/{{ proj.id }}/delete" style="margin-top:0.6rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <label class="sr-only" for="del-{{ proj.id }}">Type exact title {{ proj.title }}</label>
-                <input class="input" id="del-{{ proj.id }}" name="confirmation_title" type="text" required placeholder="Type exact title: {{ proj.title }}" style="max-width:260px;">
-                <button type="submit" class="btn btn-sm btn-danger">Confirm Delete</button>
-              </form>
-            </details>
-          </article>
-        {% endfor %}
-      </div>
-    {% else %}
-      <div class="card empty-dashboard">
-        <p style="margin:0;color:var(--text-secondary);">No working projects yet. Start a chat or create a project below.</p>
+<div class="container p1-workspace-shell dashboard-shell" data-tour-active="{{ 'true' if tour_active else 'false' }}">
+  <aside class="p1-app-sidebar" aria-label="Workspace navigation">
+    <form method="post" action="/chat/new">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-primary p1-sidebar-new-btn" data-submit-loading="Starting...">
+        + New conversation
+      </button>
+    </form>
+    <nav class="p1-sidebar-nav" aria-label="Primary workspace sections">
+      <a href="/dashboard" class="p1-sidebar-link is-active" aria-current="page">
+        <span aria-hidden="true">⌂</span>
+        <span>Home</span>
+      </a>
+      <a href="/chat" class="p1-sidebar-link">
+        <span aria-hidden="true">💬</span>
+        <span>Discover</span>
+      </a>
+      <a href="/guide?reopen=1" class="p1-sidebar-link">
+        <span aria-hidden="true">⚑</span>
+        <span>Onboarding guide</span>
+      </a>
+      <a href="/profile" class="p1-sidebar-link">
+        <span aria-hidden="true">⚙</span>
+        <span>Settings</span>
+      </a>
+    </nav>
+    {% if recent_threads %}
+      <div class="p2-sidebar-recent">
+        <span class="p2-sidebar-label">Recent chats</span>
+        <ul class="p2-sidebar-thread-list">
+          {% for t in recent_threads %}
+            <li>
+              <a href="/chat/{{ t.id }}" class="p2-sidebar-thread-link">{{ t.title }}</a>
+            </li>
+          {% endfor %}
+        </ul>
       </div>
     {% endif %}
-  </section>
+  </aside>
 
-  <div class="grid-2">
-    <section class="card" data-tour="quick-create">
-      <h2 style="margin-top:0;">Quick Create Project</h2>
-      <form method="post" action="/projects/create">
+  <section class="p1-app-main">
+    <header class="p2-dash-header">
+      <div>
+        <h1>Your workspace</h1>
+        <p class="p2-dash-sub">Explore ideas, continue your projects, or start something new.</p>
+      </div>
+      <div class="p2-capacity-strip" aria-label="Project capacity">
+        <span class="badge">Working {{ working_projects|length }}/{{ max_working }}</span>
+        <span class="badge badge-mint">Pinned {{ pinned_count }}/{{ max_pinned }}</span>
+        <span class="badge">Archived {{ archived_projects|length }}/{{ max_archived }}</span>
+      </div>
+    </header>
+
+    {% if notice %}
+      <div class="alert alert-success" role="status">{{ notice }}</div>
+    {% endif %}
+    {% if error %}
+      <div class="alert alert-error" role="alert" tabindex="-1" data-autofocus-error="true">{{ error }}</div>
+    {% endif %}
+
+    <!-- Resume idea saved from landing before signup/onboarding -->
+    <div id="dashboard-resume-banner" class="p2-resume-banner" hidden>
+      <div>
+        <span class="badge badge-mint">Saved idea from landing</span>
+        <p id="dashboard-resume-text" class="p2-resume-text"></p>
+      </div>
+      <div class="p2-resume-actions">
+        <form method="post" action="/chat/new">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-primary btn-sm" data-submit-loading="Opening...">
+            Resume in discovery chat
+          </button>
+        </form>
+        <button type="button" id="dashboard-resume-dismiss" class="btn btn-sm">Dismiss</button>
+      </div>
+    </div>
+
+    <!-- Primary chat-first entry card -->
+    <section class="card p2-home-starter" aria-labelledby="building-heading">
+      <h2 id="building-heading">What are you building?</h2>
+      <form method="post" action="/chat/new" class="p1-prompt-box p2-home-prompt" data-dashboard-chat-form>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-group">
-          <label class="form-label" for="proj_title">Project Title</label>
-          <input class="input" id="proj_title" name="title" type="text" required minlength="2" maxlength="140" placeholder="e.g., CampusLab Copilot">
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="proj_one_liner">One-liner</label>
-          <input class="input" id="proj_one_liner" name="one_liner" type="text" maxlength="300" placeholder="Who it helps and what problem it solves">
-        </div>
-        <button type="submit" class="btn btn-secondary">Create Project (14 Modules)</button>
+        <label for="dashboard-idea-input" class="sr-only">Describe an idea, problem, or project</label>
+        <span class="p1-prompt-spark" aria-hidden="true">✦</span>
+        <input
+          id="dashboard-idea-input"
+          type="text"
+          class="p1-prompt-input"
+          placeholder="Describe an idea, problem, or project you want to explore..."
+          autocomplete="off"
+        >
+        <button type="submit" class="btn btn-primary p1-prompt-cta" data-tour="start-chat" data-submit-loading="Starting...">
+          Start discovery <span aria-hidden="true">→</span>
+        </button>
       </form>
+
+      <div class="p2-starter-controls">
+        <form method="post" action="/chat/new">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-sm">+ Start Chat Discovery</button>
+        </form>
+        <details class="p2-quick-create-details" data-tour="quick-create">
+          <summary class="btn btn-sm">⚡ Quick create project</summary>
+          <div class="card p2-quick-create-card">
+            <h3>Quick Create Project</h3>
+            <p class="p1-field-sub">Spin up a working project with all 14 startup modules.</p>
+            <form method="post" action="/projects/create" data-loading-form>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <div class="form-group">
+                <label class="form-label" for="proj_title">Project Title</label>
+                <input
+                  class="input"
+                  id="proj_title"
+                  name="title"
+                  type="text"
+                  required
+                  minlength="2"
+                  maxlength="140"
+                  placeholder="e.g., SeatScout"
+                >
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="proj_one_liner">One-liner</label>
+                <input
+                  class="input"
+                  id="proj_one_liner"
+                  name="one_liner"
+                  type="text"
+                  maxlength="300"
+                  placeholder="Who it helps and what problem it solves"
+                >
+              </div>
+              <button type="submit" class="btn btn-primary" data-submit-loading="Creating...">
+                Create Project (14 Modules)
+              </button>
+            </form>
+          </div>
+        </details>
+      </div>
     </section>
 
-    <section class="card">
-      <h2 style="margin-top:0;">Archived Projects ({{ archived_projects|length }}/{{ max_archived }})</h2>
-      {% if archived_projects %}
-        <div style="display:flex;flex-direction:column;gap:0.75rem;">
-          {% for proj in archived_projects %}
-            <div style="padding:0.75rem;border:1px solid var(--border-subtle);border-radius:0.75rem;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
-                <strong>{{ proj.title }}</strong>
-                <form method="post" action="/projects/{{ proj.id }}/unarchive">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  <button type="submit" class="btn btn-sm">Unarchive</button>
-                </form>
-              </div>
-              <details style="margin-top:0.5rem;font-size:0.82rem;">
-                <summary style="cursor:pointer;color:var(--danger);">Delete permanently...</summary>
-                <form method="post" action="/projects/{{ proj.id }}/delete" style="margin-top:0.45rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  <input class="input" name="confirmation_title" type="text" required placeholder="Type: {{ proj.title }}" style="max-width:220px;">
-                  <button type="submit" class="btn btn-sm btn-danger">Confirm Delete</button>
-                </form>
-              </details>
-            </div>
-          {% endfor %}
+    <!-- Projects & Archive Management -->
+    <section id="projects-board" class="p2-projects-board" aria-labelledby="working-heading" data-tour="projects">
+      <div class="p2-board-toolbar">
+        <div class="p2-filter-tabs" role="tablist" aria-label="Filter projects by status">
+          <button type="button" class="p1-ws-tab is-active" role="tab" aria-selected="true" data-proj-filter="all">
+            All ({{ working_projects|length + archived_projects|length }})
+          </button>
+          <button type="button" class="p1-ws-tab" role="tab" aria-selected="false" data-proj-filter="working">
+            Working ({{ working_projects|length }}/{{ max_working }})
+          </button>
+          <button type="button" class="p1-ws-tab" role="tab" aria-selected="false" data-proj-filter="archived">
+            Archived ({{ archived_projects|length }}/{{ max_archived }})
+          </button>
         </div>
-      {% else %}
-        <p style="color:var(--text-secondary);font-size:0.9rem;">No archived projects.</p>
-      {% endif %}
+
+        <div class="p2-search-wrap">
+          <label for="dashboard-project-search" class="sr-only">Search projects</label>
+          <input
+            id="dashboard-project-search"
+            type="search"
+            class="input p2-search-input"
+            placeholder="Search projects..."
+          >
+        </div>
+      </div>
+
+      <div id="dashboard-search-empty" class="card empty-dashboard" hidden>
+        <p>No projects match your current search or filter.</p>
+      </div>
+
+      <div data-proj-section="working">
+        <h2 id="working-heading" class="p2-section-title">Working Projects</h2>
+        {% if working_projects %}
+          <div class="grid-2 p2-project-grid">
+            {% for proj in working_projects %}
+              <article
+                class="card p2-project-card"
+                data-project-card
+                data-project-status="working"
+                data-project-search="{{ (proj.title ~ ' ' ~ proj.one_liner)|lower }}"
+              >
+                <div class="p2-project-card-top">
+                  <div class="p2-project-meta">
+                    <div class="p2-project-badges">
+                      {% if proj.is_pinned %}<span class="badge badge-mint">Pinned</span>{% endif %}
+                      {% if proj.is_seed %}<span class="badge">Sample Idea</span>{% endif %}
+                      <span class="badge">Working</span>
+                    </div>
+                    <h3><a href="/projects/{{ proj.id }}">{{ proj.title }}</a></h3>
+                  </div>
+
+                  <div class="p2-project-top-actions">
+                    <a href="/projects/{{ proj.id }}" class="btn btn-primary btn-sm">Open</a>
+                    <details class="p2-card-menu">
+                      <summary class="btn btn-sm" aria-label="More actions for {{ proj.title }}">⋯</summary>
+                      <div class="p2-card-popover">
+                        <form method="post" action="/projects/{{ proj.id }}/pin">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                          <button type="submit" class="p2-menu-item">
+                            {{ "Unpin project" if proj.is_pinned else "Pin project" }}
+                          </button>
+                        </form>
+                        <form method="post" action="/projects/{{ proj.id }}/duplicate">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                          <button type="submit" class="p2-menu-item">Duplicate</button>
+                        </form>
+                        <form method="post" action="/projects/{{ proj.id }}/archive">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                          <button type="submit" class="p2-menu-item">Archive</button>
+                        </form>
+                        <a href="/projects/{{ proj.id }}/export?fmt=markdown" class="p2-menu-item">Export Markdown</a>
+                      </div>
+                    </details>
+                  </div>
+                </div>
+
+                <p class="p2-project-liner">{{ proj.one_liner or "No one-liner added yet." }}</p>
+                <p class="p2-project-next">
+                  <strong>Next action:</strong> Open modules to review, edit, or regenerate your startup plan.
+                </p>
+
+                <div class="p2-card-quick-actions">
+                  <form method="post" action="/projects/{{ proj.id }}/pin">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-sm">{{ "Unpin" if proj.is_pinned else "Pin" }}</button>
+                  </form>
+                  <form method="post" action="/projects/{{ proj.id }}/duplicate">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-sm">Duplicate</button>
+                  </form>
+                  <form method="post" action="/projects/{{ proj.id }}/archive">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-sm">Archive</button>
+                  </form>
+                  <a href="/projects/{{ proj.id }}/export?fmt=markdown" class="btn btn-sm">Export MD</a>
+                </div>
+
+                <details class="p2-delete-confirm">
+                  <summary>Delete project...</summary>
+                  <form method="post" action="/projects/{{ proj.id }}/delete" class="p2-delete-form" data-loading-form>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label class="sr-only" for="del-{{ proj.id }}">Type exact title {{ proj.title }}</label>
+                    <input
+                      class="input"
+                      id="del-{{ proj.id }}"
+                      name="confirmation_title"
+                      type="text"
+                      required
+                      placeholder="Type exact title: {{ proj.title }}"
+                    >
+                    <button type="submit" class="btn btn-sm btn-danger" data-submit-loading="Deleting...">
+                      Confirm Delete
+                    </button>
+                  </form>
+                </details>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="card empty-dashboard">
+            <h3>No projects yet</h3>
+            <p>Start a discovery conversation above to explore an idea, or use Quick create.</p>
+            <div class="p2-empty-actions">
+              <form method="post" action="/chat/new">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-primary">Start a conversation</button>
+              </form>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+
+      <div data-proj-section="archived" class="p2-archived-section">
+        <h2 class="p2-section-title">Archived Projects ({{ archived_projects|length }}/{{ max_archived }})</h2>
+        {% if archived_projects %}
+          <div class="grid-2 p2-project-grid">
+            {% for proj in archived_projects %}
+              <article
+                class="card p2-project-card is-archived"
+                data-project-card
+                data-project-status="archived"
+                data-project-search="{{ (proj.title ~ ' ' ~ proj.one_liner)|lower }}"
+              >
+                <div class="p2-project-card-top">
+                  <div>
+                    <span class="badge">Archived</span>
+                    <h3>{{ proj.title }}</h3>
+                  </div>
+                  <form method="post" action="/projects/{{ proj.id }}/unarchive">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-sm">Restore</button>
+                  </form>
+                </div>
+                <p class="p2-project-liner">{{ proj.one_liner or "No one-liner." }}</p>
+                <details class="p2-delete-confirm">
+                  <summary>Delete permanently...</summary>
+                  <form method="post" action="/projects/{{ proj.id }}/delete" class="p2-delete-form" data-loading-form>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label class="sr-only" for="del-arch-{{ proj.id }}">Type exact title {{ proj.title }}</label>
+                    <input
+                      class="input"
+                      id="del-arch-{{ proj.id }}"
+                      name="confirmation_title"
+                      type="text"
+                      required
+                      placeholder="Type: {{ proj.title }}"
+                    >
+                    <button type="submit" class="btn btn-sm btn-danger" data-submit-loading="Deleting...">
+                      Confirm Delete
+                    </button>
+                  </form>
+                </details>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="p1-field-sub">No archived projects. Archiving a working project frees a working slot (up to {{ max_archived }} archived).</p>
+        {% endif %}
+      </div>
     </section>
-  </div>
+  </section>
 </div>
 {% endblock %}

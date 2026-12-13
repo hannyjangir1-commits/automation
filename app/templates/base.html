@@ -4,47 +4,61 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <title>{% block title %}Venturelume — Light the path from idea to startup.{% endblock %}</title>
-  <link rel="stylesheet" href="/static/css/venturelume.css?v=20261210-2">
+  <title>{% block title %}Venturelume — Turn your project into a startup plan.{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/venturelume.css?v=20261214-p4fix3">
   <script src="/static/vendor/htmx.min.js" nonce="{{ csp_nonce }}" defer></script>
-  <script src="/static/js/venturelume.js?v=20261210-2" nonce="{{ csp_nonce }}" defer></script>
+  <script src="/static/js/venturelume.js?v=20261214-p4fix3" nonce="{{ csp_nonce }}" defer></script>
 </head>
-<body class="{{ 'landing-surface' if is_landing else '' }}">
+<body class="{{ 'p1-landing-body' if is_landing else ('p1-auth-body' if is_auth else 'p1-app-body') }}">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <header class="site-header {{ 'site-header--landing' if is_landing else '' }}">
+  <header class="site-header {{ 'site-header--landing' if is_landing else ('site-header--auth' if is_auth else 'site-header--app') }}">
     <div class="container nav-row">
       <a href="/" class="brand" aria-label="Venturelume home">
-        <span class="brand-compass" aria-hidden="true">
-          <svg viewBox="0 0 28 28" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M14 1.5L16.5 11.5L26.5 14L16.5 16.5L14 26.5L11.5 16.5L1.5 14L11.5 11.5L14 1.5Z" fill="currentColor"/>
-            <path d="M14 5.5V8.5M14 19.5V22.5M5.5 14H8.5M19.5 14H22.5" stroke="#c29548" stroke-width="1.4" stroke-linecap="round"/>
-            <circle cx="14" cy="14" r="2.2" fill="#c29548"/>
+        <span class="vl-logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M23.5 4.5C14.8 4.8 8.2 9.4 6.7 17.8c-.3 1.7-.2 3.3.2 4.7l-2.4 2.4a1.1 1.1 0 1 0 1.6 1.6l2.4-2.4c1.4.4 3 .5 4.7.2C21.6 22.8 25.2 15.2 23.5 4.5Z" fill="var(--vl-emerald)"/>
+            <path d="M9.5 20.5C12.8 16.4 16.5 12.6 20.5 9" stroke="var(--bg-card)" stroke-width="1.6" stroke-linecap="round"/>
           </svg>
         </span>
         <span class="brand-wordmark">Venturelume</span>
       </a>
+
+      {% if is_landing and not user %}
+        <nav class="nav-center-links" aria-label="Landing sections">
+          <a href="/" class="nav-link is-current">Home</a>
+          <a href="/#how-it-works" class="nav-link">How it works</a>
+          <a href="/#examples" class="nav-link">Examples</a>
+          <a href="/#pricing" class="nav-link">Pricing</a>
+        </nav>
+      {% endif %}
+
       <nav class="nav-links" aria-label="Primary navigation">
         {% if user %}
-          <a href="/dashboard" class="nav-link">Dashboard</a>
-          <a href="/chat" class="nav-link">Start Chat</a>
+          <a href="/dashboard" class="nav-link {{ 'is-current' if request.url.path == '/dashboard' else '' }}">Dashboard</a>
+          <a href="/chat" class="nav-link {{ 'is-current' if request.url.path.startswith('/chat') else '' }}">Start Chat</a>
           <details class="account-menu" data-tour="account-menu">
-            <summary class="account-trigger" aria-label="Open account menu" title="Account menu"><span class="account-avatar">{{ (user.full_name or 'B')[:1]|upper }}</span><span class="account-caret">⌄</span></summary>
+            <summary class="account-trigger" aria-label="Open account menu" title="Account menu">
+              <span class="account-avatar">{{ (user.full_name or user.email or 'B')[:1]|upper }}</span>
+              <span class="account-caret" aria-hidden="true">▾</span>
+            </summary>
             <div class="account-popover">
-              <strong>{{ user.full_name or 'Builder' }}</strong>
-              <small>{{ user.email }}</small>
-              <a href="/profile">Profile settings</a>
-              <a href="/guide?reopen=1">Open product tour</a>
+              <strong class="account-popover-name">{{ user.full_name or 'Builder' }}</strong>
+              <small class="account-popover-email">{{ user.email }}</small>
+              <a href="/profile">Profile &amp; settings</a>
+              <a href="/guide?reopen=1">Open onboarding guide</a>
+              <form method="post" action="/auth/signout" class="account-popover-signout">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-sm account-signout-btn">Sign out</button>
+              </form>
             </div>
           </details>
-          <form method="post" action="/auth/signout" class="nav-inline-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button type="submit" class="btn btn-sm">Sign out</button>
-          </form>
+        {% elif is_auth %}
+          <a href="/" class="nav-link">Home</a>
         {% else %}
-          <a href="/#workflow" class="nav-link nav-workflow-link">Explore the workflow</a>
-          <a href="/auth/signin" class="nav-link">Sign in</a>
-          <a href="/auth/signup" class="btn btn-pine btn-sm">Start planning</a>
+          <a href="/auth/signin" class="nav-link">Log in</a>
+          <a href="/auth/signup" class="btn btn-primary btn-sm">Get started free</a>
         {% endif %}
+
         <form method="post" action="/theme" class="nav-inline-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="theme" value="{{ 'light' if theme == 'dark' else 'dark' }}">
@@ -70,7 +84,7 @@
   <footer class="site-footer">
     <div class="container footer-row">
       <span><strong>Venturelume</strong> — Light the path from idea to startup.</span>
-      <span>Built for technical students • English v1</span>
+      <span>Built for technical students · Free v1</span>
     </div>
   </footer>
 </body>

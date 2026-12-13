@@ -1,57 +1,120 @@
 {% extends "base.html" %}
-{% block title %}Quick Guide — Venturelume{% endblock %}
+{% block title %}Onboarding Guide — Venturelume{% endblock %}
 {% block content %}
-<div class="container guide-shell" style="max-width:1040px;padding:2.5rem 1.25rem;">
-  <div class="guide-hero card">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
-      <span class="badge badge-amber">One-Time Onboarding Guide</span>
-      <form method="post" action="/guide/complete">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="destination" value="/dashboard">
-        <button type="submit" class="btn btn-sm">Skip Guide</button>
-      </form>
-    </div>
+<div class="container p1-workspace-shell">
+  <aside class="p1-app-sidebar" aria-label="Workspace navigation">
+    <form method="post" action="/chat/new">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-primary p1-sidebar-new-btn" data-submit-loading="Starting...">
+        + New conversation
+      </button>
+    </form>
+    <nav class="p1-sidebar-nav" aria-label="Account and workspace sections">
+      <a href="/dashboard" class="p1-sidebar-link">
+        <span aria-hidden="true">⌂</span>
+        <span>Dashboard</span>
+      </a>
+      <a href="/chat" class="p1-sidebar-link">
+        <span aria-hidden="true">💬</span>
+        <span>Discovery chat</span>
+      </a>
+      <a href="/guide?reopen=1" class="p1-sidebar-link is-active" aria-current="page">
+        <span aria-hidden="true">⚑</span>
+        <span>Onboarding guide</span>
+      </a>
+      <a href="/profile" class="p1-sidebar-link">
+        <span aria-hidden="true">⚙</span>
+        <span>Settings</span>
+      </a>
+    </nav>
+  </aside>
 
-    <h1 style="margin-top:1rem;">Let’s get you to your first clear startup plan.</h1>
-    <p style="color:var(--text-secondary);">
-      This is a short, interactive tour of the places you will use most. You can reopen it anytime from the account menu.
-    </p>
+  <section class="p1-app-main guide-shell">
+    <div class="p1-guide-card">
+      <div class="p1-guide-top">
+        <span class="p1-eyebrow">WELCOME TO VENTURELUME</span>
+        <form method="post" action="/guide/complete">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="destination" value="/dashboard">
+          <button type="submit" class="btn btn-sm" data-submit-loading="Skipping...">Skip guide</button>
+        </form>
+      </div>
 
-    <div class="guide-checklist" style="margin:1.5rem 0;">
-      <div class="card" style="background:var(--bg-elevated);">
-        <span class="guide-step-number">01</span><div><span class="badge badge-cyan">First win</span>
-        <h3>Start with a conversation</h3>
-        <p style="color:var(--text-secondary);font-size:0.9rem;">
-          Use <strong>Start Chat</strong> to explain your idea in plain language. The assistant asks only the questions needed to understand your users, goal, and scope.</p></div>
-      </div>
-      <div class="card" style="background:var(--bg-elevated);">
-        <span class="guide-step-number">02</span><div><span class="badge badge-amber">Turn insight into work</span>
-        <h3>Convert when the idea is clear</h3>
-        <p style="color:var(--text-secondary);font-size:0.9rem;">
-          Choose <strong>Convert to project</strong> in the chat. Your conversation becomes project knowledge and the workspace creates the startup modules.</p></div>
-      </div>
-      <div class="card" style="background:var(--bg-elevated);">
-        <span class="guide-step-number">03</span><div><span class="badge">Keep control</span>
-        <h3>Review, refine, regenerate</h3>
-        <p style="color:var(--text-secondary);font-size:0.9rem;">
-          Open a module from the left rail. Ask the focused guide on the right for a change, then explicitly regenerate a new version when you are ready.</p></div>
-      </div>
-    </div>
+      <h1>Turn your ideas into startup projects</h1>
+      <p class="p1-guide-lead">
+        A calm workspace to explore, shape, and build on your technical ideas with AI — from first
+        question to a structured 14-module plan.
+      </p>
 
-    <div style="display:flex;gap:0.85rem;flex-wrap:wrap;">
-      <form method="post" action="/guide/complete">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="destination" value="/chat">
-        <button type="submit" class="btn btn-primary">Start My First Chat →</button>
-      </form>
-      <a href="/dashboard?tour=1" class="btn btn-secondary">Take the interactive dashboard tour</a>
-      <form method="post" action="/guide/complete">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="destination" value="/dashboard">
-        <button type="submit" class="btn">Go to Dashboard</button>
-      </form>
+      {% if email_status == "failed" %}
+        <div class="alert alert-error" role="status">
+          Verification email could not be delivered right now because transactional mail delivery is unavailable or did not accept it. You can still use your workspace immediately.
+        </div>
+      {% elif email_status == "console" %}
+        <div class="alert alert-success" role="status">
+          Local preview mode: your verification email was recorded in the local server outbox (no external inbox email sent).
+        </div>
+      {% elif email_status == "sent" %}
+        <div class="alert alert-success" role="status">
+          Verification email sent. Check your inbox for your 24-hour verification link.
+        </div>
+      {% endif %}
+
+      <div class="guide-checklist p1-guide-steps">
+        <article class="p1-guide-step">
+          <span class="p1-step-num">1</span>
+          <div>
+            <h2>Describe your idea</h2>
+            <p>
+              Tell us what you’re thinking — a course project, campus problem, or technical prototype
+              you’d like to test.
+            </p>
+          </div>
+        </article>
+        <article class="p1-guide-step">
+          <span class="p1-step-num">2</span>
+          <div>
+            <h2>Convert to project</h2>
+            <p>
+              Turn your discovery conversation into a structured project with an editable SeatScout-style
+              brief and modules.
+            </p>
+          </div>
+        </article>
+        <article class="p1-guide-step">
+          <span class="p1-step-num">3</span>
+          <div>
+            <h2>Review, refine, regenerate</h2>
+            <p>
+              Edit any current version in-place or explicitly regenerate up to three saved versions
+              when your direction changes.
+            </p>
+          </div>
+        </article>
+      </div>
+
+      <div class="p1-guide-actions">
+        <form method="post" action="/guide/complete">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="destination" value="/chat">
+          <button type="submit" class="btn btn-primary btn-large" data-submit-loading="Opening chat...">
+            Start first chat
+          </button>
+        </form>
+        <form method="post" action="/guide/complete">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="destination" value="/dashboard">
+          <button type="submit" class="btn btn-large" data-submit-loading="Opening...">
+            Go to Dashboard
+          </button>
+        </form>
+        <a href="/dashboard?tour=1" class="btn btn-large">Take interactive tour</a>
+      </div>
+
+      <p class="p1-guide-footnote">
+        You can reopen this guide anytime from <a href="/profile">Settings</a>.
+      </p>
     </div>
-  </div>
-  <div class="guide-note"><strong>What you will see next:</strong> a dashboard with your projects, a chat-first starting point, and a workspace where every module can be reviewed independently.</div>
+  </section>
 </div>
 {% endblock %}

@@ -1,92 +1,295 @@
 {% extends "base.html" %}
-{% block title %}Chat Discovery — Venturelume{% endblock %}
+{% block title %}Discovery Chat — Venturelume{% endblock %}
 {% block content %}
-<div class="container">
-  <div class="chat-shell">
-    <aside class="card">
-      <h2 style="margin-top:0;font-size:1.05rem;">Discovery Threads</h2>
-      <form method="post" action="/chat/new" style="margin-bottom:1rem;">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-group" style="margin-bottom:0.55rem;">
-          <label class="form-label" for="question_count">Initial questions (1–10)</label>
-          <input class="input" id="question_count" name="question_count" type="number" min="1" max="10" value="4">
-        </div>
-        <button type="submit" class="btn btn-primary btn-sm" style="width:100%;">+ New Chat</button>
-      </form>
-      <div style="display:flex;flex-direction:column;gap:0.4rem;">
+{% set user_msg_count = thread.messages | selectattr('role', 'equalto', 'user') | list | length %}
+<div class="container p2-chat-shell" data-thread-id="{{ thread.id }}" data-has-user-messages="{{ 'true' if user_msg_count > 0 else 'false' }}">
+  <!-- Quiet Left Sidebar -->
+  <aside class="p1-app-sidebar p2-chat-sidebar" aria-label="Discovery conversations">
+    <form method="post" action="/chat/new">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-primary p1-sidebar-new-btn" data-submit-loading="Starting...">
+        + New conversation
+      </button>
+    </form>
+
+    <nav class="p1-sidebar-nav" aria-label="Workspace links">
+      <a href="/dashboard" class="p1-sidebar-link">
+        <span aria-hidden="true">⌂</span>
+        <span>Dashboard</span>
+      </a>
+      <a href="/profile" class="p1-sidebar-link">
+        <span aria-hidden="true">⚙</span>
+        <span>Settings</span>
+      </a>
+    </nav>
+
+    <div class="p2-sidebar-recent">
+      <span class="p2-sidebar-label">Recent threads</span>
+      <div class="p2-thread-list">
         {% for t in threads %}
-          <a href="/chat/{{ t.id }}" class="module-nav-item {{ 'is-active' if t.id == thread.id else '' }}">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ t.title }}</span>
-            <span class="badge">{{ t.stage }}</span>
+          <a
+            href="/chat/{{ t.id }}"
+            class="p2-thread-item {{ 'is-active' if t.id == thread.id else '' }}"
+            {% if t.id == thread.id %}aria-current="page"{% endif %}
+          >
+            <span id="chat-sidebar-title-{{ t.id }}" class="p2-thread-title">{{ t.title }}</span>
+            {% if t.project_id %}
+              <span class="badge badge-mint">Project</span>
+            {% endif %}
           </a>
         {% endfor %}
       </div>
-    </aside>
+    </div>
 
-    <section class="card">
-      <div class="chat-header-bar">
-        <div>
-          <h1 style="margin:0;font-size:1.35rem;">{{ thread.title }}</h1>
-          <span style="font-size:0.84rem;color:var(--text-secondary);">
-            Stage: <strong>{{ thread.stage }}</strong>
-            {% if thread.project_id %}
-              • Linked to <a href="/projects/{{ thread.project_id }}">Project Workspace</a>
-            {% endif %}
-          </span>
-        </div>
-
-        <form method="post" action="/chat/{{ thread.id }}/convert" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <label class="sr-only" for="convert-title">Optional project title</label>
-          <input class="input" id="convert-title" name="project_title" type="text" placeholder="Project title (optional)" style="width:190px;padding:0.42rem 0.65rem;">
-          <button type="submit" class="btn btn-primary btn-sm">⚡ Convert to project</button>
-        </form>
-      </div>
-
-      {% if notice %}
-        <div class="alert alert-success" role="status">{{ notice }}</div>
-      {% endif %}
-      {% if error %}
-        <div class="alert alert-error" role="alert">{{ error }}</div>
-      {% endif %}
-
-      {% include "partials/chat_messages.html" %}
-
-      <div id="draft-validation-note" class="alert alert-success" hidden></div>
-
-      <form
-        method="post"
-        action="/chat/{{ thread.id }}/message"
-        hx-post="/chat/{{ thread.id }}/message"
-        hx-target="#chat-messages-box"
-        hx-swap="outerHTML"
-        hx-on::after-request="if(event.detail.successful){ document.getElementById('chat-message-input').value=''; document.getElementById('chat-is-draft-fill').value='false'; }"
-      >
+    <details class="p2-chat-settings">
+      <summary>Discovery settings</summary>
+      <form method="post" action="/chat/new" class="p2-settings-mini-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" id="chat-is-draft-fill" name="is_draft_fill" value="false">
-        <div class="form-group">
-          <label class="form-label" for="chat-message-input">Your reply (specify e.g. "ask 6 questions" anytime)</label>
-          <textarea
-            class="textarea"
-            id="chat-message-input"
-            name="message"
-            required
-            placeholder="Describe your course project, problem, target customer, or answer the questions above..."
-          ></textarea>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+        <label class="form-label" for="question_count">Initial questions (1–10)</label>
+        <input
+          class="input"
+          id="question_count"
+          name="question_count"
+          type="number"
+          min="1"
+          max="10"
+          value="{{ thread.target_question_count or 4 }}"
+        >
+        <button type="submit" class="btn btn-sm" style="width:100%;margin-top:0.5rem;">
+          Start thread with count
+        </button>
+      </form>
+    </details>
+  </aside>
+
+  <!-- Mobile view toggle (360px / <960px Conversation vs Idea Brief) -->
+  <div class="p2-mobile-chat-switch" role="tablist" aria-label="Discovery view">
+    <button type="button" class="p1-ws-tab is-active" role="tab" aria-selected="true" data-chat-pane-tab="conversation">
+      Conversation
+    </button>
+    <button type="button" class="p1-ws-tab" role="tab" aria-selected="false" data-chat-pane-tab="brief">
+      Idea Brief
+    </button>
+  </div>
+
+  <!-- Centered Conversation Lane -->
+  <section class="p2-chat-main card" data-chat-pane="conversation">
+    <header class="p2-chat-topbar">
+      <div>
+        <h1 id="chat-thread-title">{{ thread.title }}</h1>
+        <p class="p2-chat-subtitle">
+          {% if thread.project_id %}
+            Linked to <a href="/projects/{{ thread.project_id }}">Project Workspace</a>
+          {% else %}
+            Answer one question at a time or convert to a project whenever ready.
+          {% endif %}
+        </p>
+      </div>
+    </header>
+
+    {% if notice %}
+      <div class="alert alert-success" role="status">{{ notice }}</div>
+    {% endif %}
+    {% if error %}
+      <div class="alert alert-error" role="alert" tabindex="-1" data-autofocus-error="true">{{ error }}</div>
+    {% endif %}
+
+    <div id="chat-prefill-note" class="alert alert-success" hidden>
+      Prefilled from your saved idea — review or edit before sending.
+    </div>
+
+    {% if user_msg_count == 0 %}
+      <div class="p2-starters" aria-label="Starter prompts">
+        <p class="p2-starters-label">Try a starter prompt:</p>
+        <div class="p2-starter-grid">
           <button
             type="button"
-            id="fill-it-yourself-btn"
-            class="btn btn-secondary"
-            data-draft-url="/chat/{{ thread.id }}/draft"
+            class="p2-starter-card"
+            data-fill-message="I built a course or capstone project and want to see if it can become a startup."
           >
-            ✨ Fill it yourself (draft for review)
+            <strong>I have a course project</strong>
+            <span>Explore turning an existing build into a real user product.</span>
           </button>
-          <button type="submit" class="btn btn-primary">Send Reply</button>
+          <button
+            type="button"
+            class="p2-starter-card"
+            data-fill-message="I have a rough technical idea (e.g., SeatScout, a campus library seat finder) and need help finding first users."
+          >
+            <strong>I have a rough idea</strong>
+            <span>Clarify the problem, target user, and smallest testable MVP.</span>
+          </button>
+          <button
+            type="button"
+            class="p2-starter-card"
+            data-fill-message="I don't have a startup idea yet—help me brainstorm from my programming skills, interests, and campus problems."
+          >
+            <strong>Help me brainstorm</strong>
+            <span>Match your technical skills and interests to real campus problems.</span>
+          </button>
         </div>
-      </form>
-    </section>
-  </div>
+      </div>
+    {% endif %}
+
+    {% include "partials/chat_messages.html" %}
+
+    <div id="draft-validation-note" class="alert alert-success" hidden></div>
+
+    <div id="chat-send-error" class="alert alert-error p2-send-error" role="alert" tabindex="-1" hidden>
+      <span id="chat-send-error-text">Unable to send right now. Your draft is preserved below.</span>
+      <button type="button" id="chat-retry-btn" class="btn btn-sm">Retry send</button>
+    </div>
+
+    <form
+      id="chat-composer-form"
+      method="post"
+      action="/chat/{{ thread.id }}/message"
+      hx-post="/chat/{{ thread.id }}/message"
+      hx-target="#chat-messages-box"
+      hx-swap="outerHTML"
+      class="p2-composer"
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" id="chat-is-draft-fill" name="is_draft_fill" value="false">
+      <label class="sr-only" for="chat-message-input">Your reply</label>
+      <textarea
+        class="textarea p2-composer-textarea"
+        id="chat-message-input"
+        name="message"
+        required
+        rows="3"
+        placeholder="Describe your idea, answer the active question, or specify e.g. 'ask 6 questions'..."
+      ></textarea>
+      <div class="p2-composer-bar">
+        <button
+          type="button"
+          id="fill-it-yourself-btn"
+          class="btn btn-sm"
+          data-draft-url="/chat/{{ thread.id }}/draft"
+        >
+          ✦ Draft an answer
+        </button>
+        <button type="submit" id="chat-send-btn" class="btn btn-primary btn-sm">
+          Send
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Right Panel: Consistent Recommendation + Editable Summary + Always-Visible Convert -->
+  <aside class="card p2-brief-panel" data-chat-pane="brief" aria-label="Editable idea brief and project conversion">
+    <div id="chat-recommendation-box" class="p2-rec-box {{ 'is-ready' if recommendation.ready else '' }}">
+      <span class="badge {{ 'badge-mint' if recommendation.ready else '' }}">
+        {{ "Ready" if recommendation.ready else "Discovery" }}
+      </span>
+      <h2>{{ recommendation.title }}</h2>
+      <p>{{ recommendation.reason }}</p>
+    </div>
+
+    <div id="chat-brief-sync" hidden></div>
+    <p id="chat-brief-sync-note" class="p1-field-sub" aria-live="polite" hidden></p>
+
+    <form method="post" class="p2-brief-form" data-loading-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% set facts = thread.collected_facts_json or {} %}
+
+      <div class="form-group">
+        <label class="form-label" for="brief_project_title">Project title (optional)</label>
+        <input
+          class="input"
+          id="brief_project_title"
+          name="project_title"
+          type="text"
+          maxlength="140"
+          data-brief-field="title"
+          data-brief-initial="{{ '' if thread.title == 'New Startup Discovery' else thread.title }}"
+          value="{{ '' if thread.title == 'New Startup Discovery' else thread.title }}"
+          placeholder="e.g., SeatScout"
+        >
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="fact_idea">Idea</label>
+        <textarea
+          class="textarea p2-brief-textarea"
+          id="fact_idea"
+          name="fact_idea"
+          rows="2"
+          data-brief-field="idea"
+          data-brief-initial="{{ facts.get('idea', '') }}"
+          placeholder="Not defined yet — summarize your core idea"
+        >{{ facts.get('idea', '') }}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="fact_problem">Problem</label>
+        <textarea
+          class="textarea p2-brief-textarea"
+          id="fact_problem"
+          name="fact_problem"
+          rows="2"
+          data-brief-field="problem"
+          data-brief-initial="{{ facts.get('problem', '') }}"
+          placeholder="What pain does this solve?"
+        >{{ facts.get('problem', '') }}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="fact_target_customer">Target customer</label>
+        <input
+          class="input"
+          id="fact_target_customer"
+          name="fact_target_customer"
+          type="text"
+          maxlength="500"
+          data-brief-field="customer"
+          data-brief-initial="{{ facts.get('target_customer', '') }}"
+          value="{{ facts.get('target_customer', '') }}"
+          placeholder="Who feels this problem first?"
+        >
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="fact_key_assumption">Key assumption to test</label>
+        <input
+          class="input"
+          id="fact_key_assumption"
+          name="fact_key_assumption"
+          type="text"
+          maxlength="500"
+          data-brief-field="assumption"
+          data-brief-initial="{{ facts.get('key_assumption', '') }}"
+          value="{{ facts.get('key_assumption', '') }}"
+          placeholder="e.g., Students will submit QR seat reports"
+        >
+      </div>
+
+      <div class="p2-brief-actions">
+        <button
+          type="submit"
+          formaction="/chat/{{ thread.id }}/facts"
+          class="btn btn-sm"
+          style="width:100%;"
+        >
+          Save brief edits
+        </button>
+        <button
+          type="submit"
+          formaction="/chat/{{ thread.id }}/convert"
+          class="btn btn-primary"
+          style="width:100%;"
+          title="Create startup plan from this conversation"
+          data-submit-loading="Converting..."
+        >
+          {{ "Update linked project" if thread.project_id else "Convert to project" }}
+        </button>
+      </div>
+    </form>
+
+    {% if thread.project_id %}
+      <a href="/projects/{{ thread.project_id }}" class="btn btn-secondary btn-sm" style="width:100%;margin-top:0.65rem;">
+        Open project workspace →
+      </a>
+    {% endif %}
+  </aside>
 </div>
 {% endblock %}

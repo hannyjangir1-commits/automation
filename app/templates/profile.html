@@ -1,73 +1,195 @@
 {% extends "base.html" %}
-{% block title %}Profile &amp; Account — Venturelume{% endblock %}
+{% block title %}Account Settings — Venturelume{% endblock %}
 {% block content %}
-<div class="container" style="max-width:820px;padding:2.25rem 1.25rem;">
-  <h1>Profile &amp; Security</h1>
+<div class="container p1-workspace-shell">
+  <aside class="p1-app-sidebar" aria-label="Workspace navigation">
+    <form method="post" action="/chat/new">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-primary p1-sidebar-new-btn" data-submit-loading="Starting...">
+        + New conversation
+      </button>
+    </form>
+    <nav class="p1-sidebar-nav" aria-label="Account and workspace sections">
+      <a href="/dashboard" class="p1-sidebar-link">
+        <span aria-hidden="true">⌂</span>
+        <span>Projects</span>
+      </a>
+      <a href="/chat" class="p1-sidebar-link">
+        <span aria-hidden="true">💬</span>
+        <span>Recent chats</span>
+      </a>
+      <a href="/guide?reopen=1" class="p1-sidebar-link">
+        <span aria-hidden="true">⚑</span>
+        <span>Onboarding guide</span>
+      </a>
+      <a href="/profile" class="p1-sidebar-link is-active" aria-current="page">
+        <span aria-hidden="true">⚙</span>
+        <span>Settings</span>
+      </a>
+    </nav>
+  </aside>
 
-  {% if notice %}
-    <div class="alert alert-success" role="status">{{ notice }}</div>
-  {% endif %}
-  {% if error %}
-    <div class="alert alert-error" role="alert">{{ error }}</div>
-  {% endif %}
+  <section class="p1-app-main">
+    <div class="p1-settings-breadcrumb">
+      <a href="/dashboard">← Back to Dashboard</a>
+      <span aria-hidden="true">/</span>
+      <span>Settings &gt; Profile and security</span>
+    </div>
 
-  <div class="grid-2">
-    <section class="card">
-      <h2 style="margin-top:0;">Preferences</h2>
-      <p style="color:var(--text-secondary);font-size:0.9rem;">
-        Email: <strong>{{ user.email }}</strong>
-        {% if user.is_email_verified %}
-          <span class="badge badge-cyan">Verified</span>
-        {% else %}
-          <span class="badge badge-amber">Unverified</span>
-        {% endif %}
-      </p>
-      <form method="post" action="/profile/update">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-group">
-          <label class="form-label" for="full_name">Display Name</label>
-          <input class="input" id="full_name" name="full_name" type="text" required value="{{ user.full_name }}">
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="theme_preference">Theme</label>
-          <select class="select" id="theme_preference" name="theme_preference">
-            <option value="dark" {% if user.theme_preference == "dark" %}selected{% endif %}>Dark (Default)</option>
-            <option value="light" {% if user.theme_preference == "light" %}selected{% endif %}>Light</option>
-          </select>
-        </div>
-        <button type="submit" class="btn btn-primary">Save Preferences</button>
-      </form>
-      <hr style="border:0;border-top:1px solid var(--border-subtle);margin:1.25rem 0;">
-      <a href="/guide?reopen=1" class="btn btn-secondary">Reopen Onboarding Guide</a>
-    </section>
+    <h1>Profile &amp; preferences</h1>
+    <p class="p1-settings-lead">
+      Manage your profile details, theme preference, account export, and session security.
+    </p>
 
-    <section class="card">
-      <h2 style="margin-top:0;">Data &amp; Session Security</h2>
-      <p style="color:var(--text-secondary);font-size:0.9rem;">
-        Export your account data or invalidate all active sessions across devices.
-      </p>
-      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:1.25rem;">
-        <a href="/profile/export" class="btn">Export Account JSON</a>
-        <form method="post" action="/profile/logout-all">
+    {% if notice %}
+      <div class="alert alert-success" role="status">{{ notice }}</div>
+    {% endif %}
+    {% if error %}
+      <div class="alert alert-error" role="alert" tabindex="-1" data-autofocus-error="true">{{ error }}</div>
+    {% endif %}
+
+    <div class="p1-settings-stack">
+      <section class="card p1-settings-card">
+        <h2>Profile &amp; theme</h2>
+        <form method="post" action="/profile/update" data-loading-form>
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="btn">Sign Out All Devices</button>
-        </form>
-      </div>
 
-      <hr style="border:0;border-top:1px solid var(--border-subtle);margin:1.25rem 0;">
-      <h3 style="color:var(--danger);margin-top:0;">Delete Account</h3>
-      <p style="color:var(--text-secondary);font-size:0.86rem;">
-        Permanently removes your profile, projects, module versions, and chat history. Type your email <code>{{ user.email }}</code> to confirm.
-      </p>
-      <form method="post" action="/profile/delete">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-group">
-          <label class="form-label" for="confirm_email">Confirm email</label>
-          <input class="input" id="confirm_email" name="confirm_email" type="email" required placeholder="{{ user.email }}">
+          <div class="p1-profile-row">
+            <div class="p1-profile-avatar" aria-hidden="true">
+              {{ (user.full_name or user.email or 'B')[:1]|upper }}
+            </div>
+            <div class="p1-profile-fields">
+              <div class="form-group">
+                <label class="form-label" for="full_name">Display name</label>
+                <input
+                  class="input"
+                  id="full_name"
+                  name="full_name"
+                  type="text"
+                  required
+                  maxlength="120"
+                  autocomplete="name"
+                  value="{{ user.full_name }}"
+                >
+              </div>
+              <div class="p1-profile-email-row">
+                <span class="p1-email-text">{{ user.email }}</span>
+                {% if user.is_email_verified %}
+                  <span class="badge badge-mint">Verified</span>
+                {% else %}
+                  <span class="badge badge-warn">Unverified</span>
+                {% endif %}
+              </div>
+              {% if email_delivery_info is defined %}
+                <p class="p1-field-sub" data-email-delivery-status>
+                  Email delivery: {{ email_delivery_info.label }}
+                </p>
+              {% endif %}
+            </div>
+          </div>
+
+          <fieldset class="p1-theme-fieldset">
+            <legend class="form-label">Theme</legend>
+            <p class="p1-field-sub">Choose how Venturelume looks across your workspace.</p>
+            <div class="p1-theme-options">
+              <label class="p1-theme-radio-card">
+                <input
+                  type="radio"
+                  name="theme_preference"
+                  value="light"
+                  {% if user.theme_preference == "light" %}checked{% endif %}
+                >
+                <span>Light</span>
+              </label>
+              <label class="p1-theme-radio-card">
+                <input
+                  type="radio"
+                  name="theme_preference"
+                  value="dark"
+                  {% if user.theme_preference == "dark" %}checked{% endif %}
+                >
+                <span>Dark</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="p1-settings-actions">
+            <button type="submit" class="btn btn-primary" data-submit-loading="Saving...">
+              Save preferences
+            </button>
+            <a href="/guide?reopen=1" class="btn">Reopen guide</a>
+          </div>
+        </form>
+      </section>
+
+      <section class="card p1-settings-card">
+        <h2>Data &amp; session security</h2>
+        <p class="p1-field-sub">Manage a portable copy of your account data and active sessions.</p>
+
+        <div class="p1-security-rows">
+          <div class="p1-security-row">
+            <div>
+              <strong>Export account data (JSON)</strong>
+              <p>Download a JSON file containing your profile, projects, templates, and chat threads.</p>
+            </div>
+            <a href="/profile/export" class="btn btn-primary">Export account JSON</a>
+          </div>
+
+          <div class="p1-security-row">
+            <div>
+              <strong>Sign out all devices</strong>
+              <p>Revoke every active session across browsers and devices immediately.</p>
+            </div>
+            <form method="post" action="/profile/logout-all" data-loading-form>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="btn" data-submit-loading="Signing out...">
+                Sign out all devices
+              </button>
+            </form>
+          </div>
         </div>
-        <button type="submit" class="btn btn-danger">Permanently Delete Account</button>
-      </form>
-    </section>
-  </div>
+
+        <hr class="p1-divider">
+
+        <details
+          class="p1-delete-details"
+          id="delete-account-panel"
+          {% if error and 'email' in error.lower() %}open{% endif %}
+        >
+          <summary class="p1-delete-summary">Delete account</summary>
+          <div class="p1-danger-box">
+            <h3>Permanently delete your account?</h3>
+            <p>
+              This permanently removes your profile, projects, module versions, and chat history.
+              This action <strong>cannot be undone</strong>.
+            </p>
+            <form method="post" action="/profile/delete" data-loading-form>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <div class="form-group">
+                <label class="form-label" for="confirm_email">
+                  Confirm your email (<code>{{ user.email }}</code>)
+                </label>
+                <input
+                  class="input"
+                  id="confirm_email"
+                  name="confirm_email"
+                  type="email"
+                  required
+                  autocomplete="email"
+                  placeholder="{{ user.email }}"
+                >
+              </div>
+              <div class="p1-danger-actions">
+                <button type="button" class="btn" data-close-details="delete-account-panel">Cancel</button>
+                <button type="submit" class="btn btn-danger" data-submit-loading="Deleting...">
+                  Permanently delete
+                </button>
+              </div>
+            </form>
+          </div>
+        </details>
+      </section>
+    </div>
+  </section>
 </div>
 {% endblock %}

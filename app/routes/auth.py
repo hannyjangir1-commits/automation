@@ -31,11 +31,13 @@ from app.services.auth import (
     build_google_authorize_url,
     complete_google_oauth,
     consume_email_verification,
+    is_password_reset_token_valid,
     register_user,
     request_password_reset,
     reset_password_with_token,
     revoke_session_by_token,
 )
+from app.services.email import get_email_delivery_status
 from app.services.seed import ensure_sample_project_for_user
 
 router = APIRouter(prefix="/auth")
@@ -55,6 +57,23 @@ async def signup_page(
         request,
         "auth/signup.html",
         base_template_context(request, settings, None, error="", form_name="", form_email=""),
+    )
+
+
+def _guest_selected_theme(request: Request) -> str:
+    cookie_theme = request.cookies.get("vl_theme", "")
+    return cookie_theme if cookie_theme in {"light", "dark"} else "light"
+
+
+def _sync_theme_cookie(response: RedirectResponse, settings: Settings, theme: str) -> None:
+    response.set_cookie(
+        key="vl_theme",
+        value=theme if theme in {"light", "dark"} else "light",
+        httponly=False,
+        samesite="lax",
+        secure=settings.cookie_secure or settings.is_production,
+        path="/",
+        max_age=60 * 60 * 24 * 365,
     )
 
 
@@ -81,14 +100,18 @@ async def signup_submit(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
+    delivery_info: dict[str, object] = {}
     try:
+        initial_theme = _guest_selected_theme(request)
         user, raw_session = await register_user(
             db,
             settings,
             full_name=validated.full_name,
             email=str(validated.email),
             password=validated.password,
+            initial_theme=initial_theme,
             request=request,
+            delivery_result_out=delivery_info,
         )
         await ensure_sample_project_for_user(db, user.id)
     except AuthError as exc:
@@ -101,8 +124,16 @@ async def signup_submit(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    resp = RedirectResponse(url="/guide", status_code=status.HTTP_303_SEE_OTHER)
+    if not delivery_info.get("delivered"):
+        guide_url = "/guide?email_status=failed"
+    elif delivery_info.get("provider") == "console":
+        guide_url = "/guide?email_status=console"
+    else:
+        guide_url = "/guide?email_status=sent"
+
+    resp = RedirectResponse(url=guide_url, status_code=status.HTTP_303_SEE_OTHER)
     set_session_cookie(resp, settings, raw_session)
+    _sync_theme_cookie(resp, settings, user.theme_preference)
     return resp
 
 
@@ -177,6 +208,7 @@ async def signin_submit(
     next_dest = "/dashboard" if user.has_seen_guide else "/guide"
     resp = RedirectResponse(url=next_dest, status_code=status.HTTP_303_SEE_OTHER)
     set_session_cookie(resp, settings, raw_session)
+    _sync_theme_cookie(resp, settings, user.theme_preference)
     return resp
 
 
@@ -197,36 +229,92 @@ async def signout(
 async def verify_email_route(
     request: Request,
     token: str = Query(default=""),
+    pending: int = Query(default=0),
+    user: User | None = Depends(get_optional_user),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ) -> HTMLResponse:
-    if not token:
-        return templates.TemplateResponse(
-            request,
-            "auth/verify_notice.html",
-            base_template_context(
-                request, settings, None, success=False, message="Verification token missing."
-            ),
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
-    try:
-        await consume_email_verification(db, token)
+    if pending and not token:
+        email_status = get_email_delivery_status(settings)
+        if email_status["provider"] == "console":
+            pending_msg = (
+                "Local preview mode is active: your 24-hour verification link was stored in the local "
+                "server outbox rather than sent to an external email inbox."
+            )
+            pending_heading = "Verification link recorded (local preview)"
+        elif not email_status["live_delivery"]:
+            pending_msg = (
+                "Email delivery is currently unavailable on this server, so the verification email could "
+                "not be sent to your inbox."
+            )
+            pending_heading = "Verification email not delivered"
+        else:
+            pending_msg = "Check your inbox for your 24-hour verification link."
+            pending_heading = "Check your inbox."
         return templates.TemplateResponse(
             request,
             "auth/verify_notice.html",
             base_template_context(
                 request,
                 settings,
-                None,
+                user,
+                state="pending",
+                success=False,
+                pending_heading=pending_heading,
+                pending_unavailable=(not email_status["live_delivery"] and email_status["provider"] != "console"),
+                message=pending_msg,
+            ),
+        )
+    if not token:
+        return templates.TemplateResponse(
+            request,
+            "auth/verify_notice.html",
+            base_template_context(
+                request,
+                settings,
+                user,
+                state="invalid",
+                success=False,
+                message="Verification token missing.",
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    await enforce_rate_limit(request, bucket="auth_verify", limit=15, window_seconds=300)
+    try:
+        verified_user = await consume_email_verification(db, token)
+        active_user = user or verified_user
+        next_href = (
+            ("/guide" if not active_user.has_seen_guide else "/dashboard")
+            if user is not None
+            else "/auth/signin"
+        )
+        next_label = "Continue to workspace" if user is not None else "Sign in to continue"
+        return templates.TemplateResponse(
+            request,
+            "auth/verify_notice.html",
+            base_template_context(
+                request,
+                settings,
+                user,
+                state="verified",
                 success=True,
-                message="Your email is verified! You can continue to your dashboard.",
+                next_href=next_href,
+                next_label=next_label,
+                message="Your email is verified! You can continue to your Venturelume workspace.",
             ),
         )
     except AuthError as exc:
         return templates.TemplateResponse(
             request,
             "auth/verify_notice.html",
-            base_template_context(request, settings, None, success=False, message=str(exc)),
+            base_template_context(
+                request,
+                settings,
+                user,
+                state="invalid",
+                success=False,
+                message=str(exc),
+            ),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -251,11 +339,17 @@ async def forgot_password_submit(
     settings: Settings = Depends(get_app_settings),
 ) -> HTMLResponse:
     await enforce_rate_limit(request, bucket="auth_reset", limit=8, window_seconds=300)
-    await request_password_reset(db, settings, email)
+    delivery_state = await request_password_reset(db, settings, email)
     return templates.TemplateResponse(
         request,
         "auth/forgot_password.html",
-        base_template_context(request, settings, None, sent=True),
+        base_template_context(
+            request,
+            settings,
+            None,
+            sent=delivery_state in {"sent", "console"},
+            delivery_state=delivery_state,
+        ),
     )
 
 
@@ -263,12 +357,30 @@ async def forgot_password_submit(
 async def reset_password_page(
     request: Request,
     token: str = Query(default=""),
+    db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ) -> HTMLResponse:
+    token_valid = await is_password_reset_token_valid(db, token)
+    if not token_valid:
+        return templates.TemplateResponse(
+            request,
+            "auth/reset_password.html",
+            base_template_context(
+                request,
+                settings,
+                None,
+                token="",
+                token_valid=False,
+                error="This password reset link is invalid or has expired.",
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
     return templates.TemplateResponse(
         request,
         "auth/reset_password.html",
-        base_template_context(request, settings, None, token=token, error=""),
+        base_template_context(
+            request, settings, None, token=token, token_valid=True, error=""
+        ),
     )
 
 
@@ -284,10 +396,18 @@ async def reset_password_submit(
     try:
         await reset_password_with_token(db, token, new_password)
     except AuthError as exc:
+        token_still_valid = await is_password_reset_token_valid(db, token)
         return templates.TemplateResponse(
             request,
             "auth/reset_password.html",
-            base_template_context(request, settings, None, token=token, error=str(exc)),
+            base_template_context(
+                request,
+                settings,
+                None,
+                token=token if token_still_valid else "",
+                token_valid=token_still_valid,
+                error=str(exc),
+            ),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     return RedirectResponse(
@@ -372,6 +492,7 @@ async def google_callback(
             code_verifier=tx_data["verifier"],
             expected_nonce=tx_data["nonce"],
             old_session_token=old_token,
+            initial_theme=_guest_selected_theme(request),
             request=request,
         )
         await ensure_sample_project_for_user(db, user.id)
@@ -385,4 +506,5 @@ async def google_callback(
     resp = RedirectResponse(url=dest, status_code=status.HTTP_303_SEE_OTHER)
     resp.delete_cookie(key=_OAUTH_COOKIE, path="/auth/google")
     set_session_cookie(resp, settings, raw_session)
+    _sync_theme_cookie(resp, settings, user.theme_preference)
     return resp

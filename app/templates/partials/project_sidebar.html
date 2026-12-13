@@ -1,0 +1,175 @@
+<aside class="p1-app-sidebar p3-project-sidebar" data-workspace-pane="modules" aria-label="Project modules and navigation">
+  <form method="post" action="/chat/new">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="btn btn-primary p1-sidebar-new-btn" data-submit-loading="Starting...">
+      + New conversation
+    </button>
+  </form>
+
+  <nav class="p1-sidebar-nav" aria-label="Workspace top links">
+    <a href="/dashboard" class="p1-sidebar-link">
+      <span aria-hidden="true">⌂</span>
+      <span>Projects &amp; Home</span>
+    </a>
+    <a href="/chat" class="p1-sidebar-link">
+      <span aria-hidden="true">💬</span>
+      <span>Discovery Chat</span>
+    </a>
+    <a
+      href="/projects/{{ project.id }}?module=full-document"
+      class="p1-sidebar-link {{ 'is-active' if workspace.view_mode == 'full-document' else '' }}"
+      {% if workspace.view_mode == 'full-document' %}aria-current="page"{% endif %}
+    >
+      <span aria-hidden="true">📄</span>
+      <span>Full Document ({{ project.modules|length }})</span>
+    </a>
+  </nav>
+
+  <div class="p3-sidebar-search-box">
+    <label for="p3-module-search" class="p2-sidebar-label">Search modules &amp; content</label>
+    <div class="p3-search-input-row">
+      <input
+        id="p3-module-search"
+        type="search"
+        class="input p3-search-input"
+        placeholder="Filter modules or text..."
+        autocomplete="off"
+        data-p3-module-search
+      >
+      <button type="button" class="btn btn-sm p3-search-clear" data-p3-search-clear hidden aria-label="Clear search">×</button>
+    </div>
+    <p id="p3-search-status" class="p3-search-status" aria-live="polite" hidden></p>
+  </div>
+
+  <div class="p3-stage-list" data-p3-module-nav>
+    {% for stage in workspace.stage_groups %}
+      <details class="p3-stage-group" open data-p3-stage-group>
+        <summary class="p3-stage-summary">
+          <span>{{ stage.label }}</span>
+          <small>{{ stage.modules|length }}</small>
+        </summary>
+        <ul class="p3-stage-items">
+          {% for entry in stage.modules %}
+            {% set mod = entry.module %}
+            {% set is_curr = workspace.view_mode == 'module' and active_module and mod.id == active_module.id %}
+            <li
+              class="p3-mod-row {{ 'is-active' if is_curr else '' }} {{ 'is-outdated' if mod.is_outdated else '' }}"
+              data-p3-mod-item
+              data-p3-search-text="{{ entry.search_blob }}"
+            >
+              <a
+                href="/projects/{{ project.id }}?module={{ mod.slug }}"
+                class="p3-mod-link"
+                data-p3-check-dirty
+                {% if is_curr %}aria-current="page"{% endif %}
+              >
+                <span class="p3-mod-num">{{ entry.number }}</span>
+                <span class="p3-mod-title">{{ mod.title }}</span>
+              </a>
+              <div class="p3-mod-badges">
+                {% if mod.is_custom %}
+                  <span class="badge">Custom</span>
+                {% endif %}
+                {% if mod.is_outdated %}
+                  <span class="badge badge-amber" title="Outdated — review and regenerate manually">Stale</span>
+                  <form method="post" action="/projects/{{ project.id }}/modules/{{ mod.id }}/regenerate" class="p3-inline-regen-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button
+                      type="submit"
+                      class="btn btn-sm p3-mini-regen-btn"
+                      title="Regenerate outdated {{ mod.title }} (creates new version)"
+                      aria-label="Regenerate outdated {{ mod.title }}"
+                    >↻</button>
+                  </form>
+                {% elif entry.is_placeholder %}
+                  <span class="badge">Empty</span>
+                {% else %}
+                  <span class="badge">v{{ mod.current_version_number }}</span>
+                {% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </details>
+    {% endfor %}
+  </div>
+
+  <details class="p3-custom-drawer" data-p3-custom-drawer>
+    <summary class="btn btn-secondary btn-sm p3-add-custom-trigger">+ Add Custom Module</summary>
+    <div class="p3-custom-form-card">
+      <div class="p3-custom-head">
+        <strong>Text-only Custom Module</strong>
+        <span class="badge">Text-only</span>
+      </div>
+      <p class="p1-field-sub">Uses your project knowledge first, with optional public web research fallback.</p>
+
+      {% if custom_templates %}
+        <div class="p3-saved-templates">
+          <span class="p2-sidebar-label">Saved templates (click to prefill)</span>
+          <div class="p3-template-pills">
+            {% for t in custom_templates %}
+              <button
+                type="button"
+                class="p1-example-chip"
+                data-use-custom-template
+                data-template-title="{{ t.title }}"
+                data-template-prompt="{{ t.prompt_instruction }}"
+              >{{ t.title }}</button>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      <form method="post" action="/projects/{{ project.id }}/modules/custom" data-loading-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-group">
+          <label class="form-label" for="custom_title">Module Title</label>
+          <input
+            class="input"
+            id="custom_title"
+            name="title"
+            type="text"
+            required
+            minlength="2"
+            maxlength="120"
+            placeholder="e.g., Campus Pilot Plan"
+          >
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="custom_prompt">Focus / Instruction</label>
+          <textarea
+            class="textarea"
+            id="custom_prompt"
+            name="prompt_instruction"
+            rows="3"
+            placeholder="Optional custom focus or format guidance..."
+          ></textarea>
+        </div>
+        <label class="p3-check-row">
+          <input type="checkbox" name="allow_live_research" value="true" checked>
+          <span>Use live public research fallback if needed</span>
+        </label>
+        <label class="p3-check-row">
+          <input type="checkbox" name="save_as_template" value="true">
+          <span>Save as reusable template</span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-sm" style="width:100%;" data-submit-loading="Creating...">
+          Create Custom Module
+        </button>
+      </form>
+    </div>
+  </details>
+
+  {% if workspace.recent_threads %}
+    <div class="p2-sidebar-recent">
+      <span class="p2-sidebar-label">Recent chats</span>
+      <ul class="p2-sidebar-thread-list">
+        {% for t in workspace.recent_threads %}
+          <li>
+            <a href="/chat/{{ t.id }}" class="p2-sidebar-thread-link" data-p3-check-dirty>{{ t.title }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+</aside>

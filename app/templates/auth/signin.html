@@ -1,45 +1,81 @@
 {% extends "base.html" %}
 {% block title %}Sign In — Venturelume{% endblock %}
 {% block content %}
-<div class="container" style="max-width:460px;padding:3rem 1.25rem;">
-  <div class="card">
-    <h1 style="margin:0 0 0.35rem;">Welcome back</h1>
-    <p style="color:var(--text-secondary);margin-top:0;font-size:0.92rem;">
-      Sign in to continue building your startup modules.
-    </p>
+<section class="p1-auth-shell">
+  <div class="p1-auth-wave p1-auth-wave--left" aria-hidden="true"></div>
+  <div class="p1-auth-wave p1-auth-wave--right" aria-hidden="true"></div>
 
-    {% if notice %}
-      <div class="alert alert-success" role="status">{{ notice }}</div>
-    {% endif %}
-    {% if error %}
-      <div class="alert alert-error" role="alert">{{ error }}</div>
-    {% endif %}
+  <div class="container p1-auth-center">
+    <div class="p1-auth-card">
+      <h1>Sign In</h1>
+      <p class="p1-auth-sub">Welcome back to Venturelume.</p>
 
-    <form method="post" action="/auth/signin">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <div class="form-group">
-        <label class="form-label" for="email">Email address</label>
-        <input class="input" id="email" name="email" type="email" required value="{{ form_email }}" autocomplete="email">
+      {% if notice %}
+        <div class="alert alert-success" role="status">{{ notice }}</div>
+      {% endif %}
+      {% if error %}
+        <div class="alert alert-error" role="alert" tabindex="-1" data-autofocus-error="true">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="/auth/signin" class="p1-auth-form" data-loading-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="form-group">
+          <label class="form-label" for="email">Email</label>
+          <input
+            class="input"
+            id="email"
+            name="email"
+            type="email"
+            required
+            value="{{ form_email }}"
+            autocomplete="email"
+            spellcheck="false"
+            autocapitalize="none"
+            placeholder="you@university.edu"
+          >
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <div class="p1-pw-wrap">
+            <input
+              class="input p1-pw-input"
+              id="password"
+              name="password"
+              type="password"
+              required
+              autocomplete="current-password"
+              placeholder="Enter your password"
+            >
+            <button
+              type="button"
+              class="p1-pw-toggle"
+              data-toggle-password="password"
+              aria-label="Show password"
+              aria-pressed="false"
+            >
+              Show
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-large p1-auth-submit" data-submit-loading="Signing in...">
+          Sign In
+        </button>
+      </form>
+
+      {% if settings.google_oauth_enabled %}
+        <div class="p1-auth-divider"><span>or</span></div>
+        <a href="/auth/google/login" class="btn p1-auth-oauth">Continue with Google</a>
+      {% endif %}
+
+      <div class="p1-auth-links">
+        <a href="/auth/forgot-password">Forgot password?</a>
+        <span class="p1-auth-sep" aria-hidden="true">|</span>
+        <a href="/auth/signup">Create account</a>
       </div>
-      <div class="form-group">
-        <label class="form-label" for="password">Password</label>
-        <input class="input" id="password" name="password" type="password" required autocomplete="current-password">
-      </div>
-      <button type="submit" class="btn btn-primary" style="width:100%;">Sign In</button>
-    </form>
-
-    <div style="margin-top:0.85rem;text-align:right;font-size:0.88rem;">
-      <a href="/auth/forgot-password">Forgot password?</a>
     </div>
-
-    {% if settings.google_oauth_enabled %}
-      <div style="text-align:center;margin:1rem 0;color:var(--text-muted);font-size:0.85rem;">or</div>
-      <a href="/auth/google/login" class="btn" style="width:100%;">Continue with Google</a>
-    {% endif %}
-
-    <p style="margin:1.1rem 0 0;font-size:0.9rem;color:var(--text-secondary);">
-      New to Venturelume? <a href="/auth/signup">Create an account</a>
-    </p>
   </div>
-</div>
+</section>
 {% endblock %}

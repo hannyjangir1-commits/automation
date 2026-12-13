@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from app.config import Settings
 from app.models import ChatMessage, ChatThread, Project, ProjectKnowledgeChunk, ProjectModule
 from app.security.sanitizer import sanitize_plain_text
-from app.services.ai import AIService
+from app.services.ai import AIService, classify_non_substantive_input
 from app.services.projects import create_project_with_builtin_modules, get_owned_project
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -117,7 +117,7 @@ async def send_chat_message(
     history_excerpt = [{"role": m.role, "content": m.content[:600]} for m in thread.messages[-8:]]
     history_excerpt.append({"role": "user", "content": clean_msg[:600]})
 
-    ai = ai_service or AIService(settings)
+    ai = ai_service or AIService(settings, quota_key=f"user:{user_id}")
     turn = await ai.run_chat_turn(
         user_message=clean_msg,
         history_excerpt=history_excerpt,
@@ -128,13 +128,19 @@ async def send_chat_message(
 
     merged_facts = dict(thread.collected_facts_json)
     for k, v in turn.extracted_facts.items():
-        if v:
-            merged_facts[sanitize_plain_text(k, max_length=40)] = sanitize_plain_text(
-                v, max_length=500
-            )
+        if not v:
+            continue
+        cleaned_val = sanitize_plain_text(str(v), max_length=500)
+        if not cleaned_val or classify_non_substantive_input(cleaned_val) is not None:
+            continue
+        merged_facts[sanitize_plain_text(k, max_length=40)] = cleaned_val
     thread.collected_facts_json = merged_facts
     thread.stage = turn.stage
-    if thread.title == "New Startup Discovery" and merged_facts.get("idea"):
+    if (
+        thread.title == "New Startup Discovery"
+        and merged_facts.get("idea")
+        and classify_non_substantive_input(merged_facts["idea"]) is None
+    ):
         thread.title = merged_facts["idea"][:80].strip()
 
     db.add(
@@ -168,7 +174,7 @@ async def draft_answer_for_thread(
     )
     pending_questions = last_assistant.questions_json if last_assistant else []
     history_excerpt = [{"role": m.role, "content": m.content[:400]} for m in thread.messages[-6:]]
-    ai = ai_service or AIService(settings)
+    ai = ai_service or AIService(settings, quota_key=f"user:{user_id}")
     draft = await ai.draft_answer(
         questions=pending_questions,
         collected_facts=dict(thread.collected_facts_json),
@@ -179,14 +185,18 @@ async def draft_answer_for_thread(
 
 def _has_sufficient_conversion_info(thread: ChatThread) -> tuple[bool, list[str]]:
     """Verify whether the thread has enough startup signal to convert to a project."""
-    user_messages = [m.content.strip() for m in thread.messages if m.role == "user"]
-    combined_words = sum(len(m.split()) for m in user_messages)
+    substantive_messages = [
+        m.content.strip()
+        for m in thread.messages
+        if m.role == "user" and classify_non_substantive_input(m.content) is None
+    ]
+    combined_words = sum(len(m.split()) for m in substantive_messages)
     facts = thread.collected_facts_json or {}
 
     missing_prompts: list[str] = []
     if not facts.get("idea") and combined_words < 10:
         missing_prompts.append("What is the core product or technical idea you want to build?")
-    if not facts.get("problem") and not facts.get("target_customer") and len(user_messages) < 2:
+    if not facts.get("problem") and not facts.get("target_customer") and len(substantive_messages) < 2:
         missing_prompts.append("Who is the target customer and what specific problem do they face?")
     if combined_words < 12 and len(facts) < 2:
         missing_prompts.append(
@@ -194,6 +204,65 @@ def _has_sufficient_conversion_info(thread: ChatThread) -> tuple[bool, list[str]
         )
 
     return len(missing_prompts) == 0, missing_prompts[:3]
+
+
+def build_thread_recommendation(thread: ChatThread) -> dict[str, object]:
+    """Derive a transparent next-step recommendation and reason from real thread state."""
+    facts = thread.collected_facts_json or {}
+    if thread.project_id:
+        return {
+            "title": "Project workspace active",
+            "reason": (
+                "Your conversation is linked to a project. Converting again updates the Chatbot "
+                "module and marks downstream modules for explicit review."
+            ),
+            "ready": True,
+        }
+    sufficient, missing = _has_sufficient_conversion_info(thread)
+    if sufficient:
+        has_assumption = bool(facts.get("key_assumption"))
+        reason = (
+            "You have captured the core idea, user problem, and key assumption to test next."
+            if has_assumption
+            else "You have enough context on the idea and user problem to generate an initial plan; add a key assumption if you want it tracked upfront."
+        )
+        return {
+            "title": "Ready to create your startup plan",
+            "reason": reason,
+            "ready": True,
+        }
+    missing_hint = missing[0] if missing else "Describe your idea and target user."
+    return {
+        "title": "Keep clarifying before converting",
+        "reason": f"Add a bit more context first — next question: {missing_hint}",
+        "ready": False,
+    }
+
+
+async def update_thread_facts(
+    db: AsyncSession,
+    *,
+    user_id: str,
+    thread_id: str,
+    facts_patch: dict[str, str],
+) -> ChatThread:
+    """Persist user edits to the discovery brief's collected facts."""
+    thread = await get_owned_thread(db, user_id, thread_id)
+    merged = dict(thread.collected_facts_json or {})
+    allowed_keys = ("idea", "problem", "target_customer", "key_assumption")
+    for key in allowed_keys:
+        if key in facts_patch:
+            cleaned = sanitize_plain_text(facts_patch[key], max_length=500)
+            if cleaned:
+                merged[key] = cleaned
+            else:
+                merged.pop(key, None)
+    thread.collected_facts_json = merged
+    if merged.get("idea") and thread.title == "New Startup Discovery":
+        thread.title = merged["idea"][:80].strip()
+    thread.updated_at = _utcnow()
+    await db.commit()
+    return await get_owned_thread(db, user_id, thread.id)
 
 
 def _render_chatbot_transcript_markdown(thread: ChatThread) -> str:
@@ -216,9 +285,20 @@ async def convert_thread_to_project(
     user_id: str,
     thread_id: str,
     custom_project_title: str = "",
+    edited_facts: dict[str, str] | None = None,
 ) -> tuple[bool, Project | None, ChatThread, str]:
     """Convert chat to a project's Chatbot module, or ask clarifying questions if info is lacking."""
     thread = await get_owned_thread(db, user_id, thread_id)
+    if edited_facts:
+        merged = dict(thread.collected_facts_json or {})
+        for key in ("idea", "problem", "target_customer", "key_assumption"):
+            if key in edited_facts:
+                cleaned = sanitize_plain_text(edited_facts[key], max_length=500)
+                if cleaned:
+                    merged[key] = cleaned
+        thread.collected_facts_json = merged
+        await db.flush()
+
     sufficient, missing_questions = _has_sufficient_conversion_info(thread)
 
     if not sufficient:
@@ -253,6 +333,7 @@ async def convert_thread_to_project(
     )
     problem_text = facts.get("problem") or "Problem statement captured from discovery chat."
     customer_text = facts.get("target_customer") or "Early adopter segment defined in chat."
+    assumption_text = facts.get("key_assumption") or ""
 
     if thread.project_id:
         project = await get_owned_project(db, user_id, thread.project_id, with_modules=True)
@@ -267,13 +348,20 @@ async def convert_thread_to_project(
         for mod in project.modules:
             if mod.slug not in {"chatbot", "startup-idea"}:
                 mod.is_outdated = True
+        chunk_lines = [
+            f"Idea: {idea_text}",
+            f"Problem: {problem_text}",
+            f"Target: {customer_text}",
+        ]
+        if assumption_text:
+            chunk_lines.append(f"Key Assumption: {assumption_text}")
         db.add(
             ProjectKnowledgeChunk(
                 project_id=project.id,
                 user_id=user_id,
                 source_label="chatbot_sync",
                 is_untrusted_external=False,
-                content_text=f"Idea: {idea_text}\nProblem: {problem_text}\nTarget: {customer_text}",
+                content_text="\n".join(chunk_lines),
             )
         )
         thread.stage = "converted"
@@ -297,12 +385,21 @@ async def convert_thread_to_project(
         ),
         "chatbot": transcript_md,
     }
+    if assumption_text:
+        initial_contents["idea-validation"] = (
+            "## Idea Validation\n\n"
+            f"- **Primary Assumption to Test:** {assumption_text}\n"
+            "- **Next Step:** Talk to 5–10 target users before building extra features."
+        )
+    summary_parts = [f"Problem: {problem_text}", f"Target Customer: {customer_text}"]
+    if assumption_text:
+        summary_parts.append(f"Key Assumption: {assumption_text}")
     project = await create_project_with_builtin_modules(
         db,
         user_id=user_id,
         title=title,
         one_liner=idea_text[:280],
-        summary=f"Problem: {problem_text}\nTarget Customer: {customer_text}",
+        summary="\n".join(summary_parts),
         initial_module_contents=initial_contents,
     )
     thread.project_id = project.id

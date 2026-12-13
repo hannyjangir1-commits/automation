@@ -6,7 +6,7 @@ import smtplib
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from enum import StrEnum
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
 from app.config import Settings
@@ -109,10 +109,112 @@ class SMTPEmailProvider:
         return EmailDeliveryResult(delivered=True, provider="smtp")
 
 
-class SupabaseAuthEmailProvider:
-    """Free-tier Supabase Auth transactional email integration with SMTP/console fallback."""
+class BrevoEmailProvider:
+    """Optional Brevo HTTPS v3 transactional email adapter sending exact app-generated copy."""
 
-    def __init__(self, settings: Settings, fallback: EmailProvider) -> None:
+    API_URL = "https://api.brevo.com/v3/smtp/email"
+    TIMEOUT_SECONDS = 8.0
+
+    def __init__(
+        self,
+        settings: Settings,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._api_key = settings.brevo_api_key.get_secret_value().strip()
+        self._from_email = settings.email_from.strip()
+        self._app_name = settings.app_name.strip() or "Venturelume"
+        self._transport = transport
+
+    async def send(self, message: TransactionalEmail) -> EmailDeliveryResult:
+        if not self._api_key or "@" not in self._from_email:
+            logger.warning(
+                "Brevo delivery aborted: missing API key or EMAIL_FROM [category=%s]",
+                message.category.value,
+            )
+            return EmailDeliveryResult(
+                delivered=False,
+                provider="brevo",
+                detail="Brevo API key or verified EMAIL_FROM is not configured.",
+            )
+
+        payload: dict[str, Any] = {
+            "sender": {"name": self._app_name, "email": self._from_email},
+            "to": [{"email": message.to_email}],
+            "subject": message.subject,
+            "textContent": message.text_body,
+        }
+        if message.html_body:
+            payload["htmlContent"] = message.html_body
+
+        try:
+            async with httpx.AsyncClient(
+                timeout=self.TIMEOUT_SECONDS,
+                transport=self._transport,
+            ) as client:
+                resp = await client.post(
+                    self.API_URL,
+                    headers={
+                        "api-key": self._api_key,
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
+                    json=payload,
+                )
+            if 200 <= resp.status_code < 300:
+                logger.info(
+                    "Transactional email sent [provider=brevo category=%s]",
+                    message.category.value,
+                )
+                return EmailDeliveryResult(delivered=True, provider="brevo")
+            logger.warning(
+                "Brevo delivery failed [status=%s category=%s]",
+                resp.status_code,
+                message.category.value,
+            )
+            return EmailDeliveryResult(
+                delivered=False,
+                provider="brevo",
+                detail=f"Brevo API returned HTTP {resp.status_code}",
+            )
+        except httpx.TimeoutException:
+            logger.warning("Brevo delivery timed out [category=%s]", message.category.value)
+            return EmailDeliveryResult(
+                delivered=False,
+                provider="brevo",
+                detail="Brevo API request timed out",
+            )
+        except httpx.HTTPError as exc:
+            logger.warning(
+                "Brevo delivery transport error [type=%s category=%s]",
+                type(exc).__name__,
+                message.category.value,
+            )
+            return EmailDeliveryResult(
+                delivered=False,
+                provider="brevo",
+                detail=f"Brevo request failed ({type(exc).__name__})",
+            )
+
+
+class UnavailableEmailProvider:
+    """Truthful production failure provider when no real delivery backend is active."""
+
+    def __init__(self, reason: str) -> None:
+        self._reason = reason
+
+    async def send(self, message: TransactionalEmail) -> EmailDeliveryResult:
+        logger.warning(
+            "Email not delivered [provider=unavailable category=%s reason=%s]",
+            message.category.value,
+            self._reason,
+        )
+        return EmailDeliveryResult(delivered=False, provider="unavailable", detail=self._reason)
+
+
+class SupabaseAuthEmailProvider:
+    """Legacy Supabase Auth trigger wrapper (note: production paths use Brevo/SMTP for app tokens)."""
+
+    def __init__(self, settings: Settings, fallback: EmailProvider | None) -> None:
         self._supabase_url = settings.supabase_url.rstrip("/")
         self._anon_key = settings.supabase_anon_key.get_secret_value()
         self._fallback = fallback
@@ -122,7 +224,13 @@ class SupabaseAuthEmailProvider:
             TransactionalEmailCategory.EMAIL_VERIFICATION,
             TransactionalEmailCategory.PASSWORD_RESET,
         }:
-            return await self._fallback.send(message)
+            if self._fallback is not None:
+                return await self._fallback.send(message)
+            return EmailDeliveryResult(
+                delivered=False,
+                provider="supabase_auth",
+                detail="Supabase email fallback unavailable",
+            )
 
         endpoint = (
             f"{self._supabase_url}/auth/v1/recover"
@@ -150,9 +258,15 @@ class SupabaseAuthEmailProvider:
                 )
                 return EmailDeliveryResult(delivered=True, provider="supabase_auth")
         except httpx.HTTPError:
-            logger.warning("Supabase Auth email request failed; using fallback provider.")
+            logger.warning("Supabase Auth email request failed.")
 
-        return await self._fallback.send(message)
+        if self._fallback is not None:
+            return await self._fallback.send(message)
+        return EmailDeliveryResult(
+            delivered=False,
+            provider="supabase_auth",
+            detail="Supabase Auth email delivery failed",
+        )
 
 
 _console_singleton = ConsoleEmailProvider()
@@ -164,12 +278,69 @@ def get_console_outbox() -> list[TransactionalEmail]:
 
 
 def get_email_provider(settings: Settings) -> EmailProvider:
-    """Instantiate configured transactional email provider."""
-    if settings.email_provider == "smtp" and settings.smtp_host:
-        return SMTPEmailProvider(settings)
+    """Instantiate configured transactional email provider (console-only in development)."""
+    if settings.app_env == "development":
+        return _console_singleton
+
+    if settings.email_provider == "brevo":
+        return BrevoEmailProvider(settings)
+    if settings.email_provider == "smtp":
+        if settings.smtp_host or settings.is_production:
+            return SMTPEmailProvider(settings)
+        return _console_singleton
     if settings.email_provider == "supabase_auth":
-        fallback: EmailProvider = (
-            SMTPEmailProvider(settings) if settings.smtp_host else _console_singleton
-        )
-        return SupabaseAuthEmailProvider(settings, fallback=fallback)
+        if settings.is_production:
+            return UnavailableEmailProvider(
+                "Use brevo or smtp in production so app-generated tokens are sent directly."
+            )
+        return _console_singleton
+    if settings.is_production:
+        return UnavailableEmailProvider("Console email provider cannot deliver in production.")
     return _console_singleton
+
+
+def get_email_delivery_status(settings: Settings) -> dict[str, Any]:
+    """Return truthful summary of whether transactional emails deliver externally or locally."""
+    if settings.app_env == "development":
+        return {
+            "provider": "console",
+            "live_delivery": False,
+            "label": "Local preview mode (recorded in server outbox; no external inbox delivery)",
+        }
+    if settings.email_provider == "brevo":
+        has_key = bool(settings.brevo_api_key.get_secret_value().strip())
+        has_sender = "@" in settings.email_from.strip()
+        if has_key and has_sender:
+            return {
+                "provider": "brevo",
+                "live_delivery": True,
+                "label": "Live transactional delivery active (Brevo HTTPS)",
+            }
+        return {
+            "provider": "brevo",
+            "live_delivery": False,
+            "label": "Email delivery unavailable (Brevo API key or verified EMAIL_FROM missing)",
+        }
+    if settings.email_provider == "smtp":
+        if settings.smtp_host.strip():
+            return {
+                "provider": "smtp",
+                "live_delivery": True,
+                "label": "Live transactional delivery active (SMTP)",
+            }
+        return {
+            "provider": "smtp",
+            "live_delivery": False,
+            "label": "Email delivery unavailable (SMTP_HOST is not configured)",
+        }
+    if settings.is_production:
+        return {
+            "provider": "unavailable",
+            "live_delivery": False,
+            "label": "Email delivery unavailable (no transactional provider configured)",
+        }
+    return {
+        "provider": "console",
+        "live_delivery": False,
+        "label": "Local preview mode (recorded in server outbox; no external inbox delivery)",
+    }

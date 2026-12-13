@@ -1,0 +1,104 @@
+<aside class="card p3-context-pane" data-workspace-pane="context" data-context-pane aria-label="Module context conversation and memory">
+  <div class="p3-context-card">
+    <div class="p3-struct-head">
+      <strong>Next recommended action</strong>
+      <span class="badge badge-mint">Guidance</span>
+    </div>
+    <p class="p3-next-title">{{ workspace.next_action.title }}</p>
+    <p class="p1-field-sub">{{ workspace.next_action.reason }}</p>
+    <a href="/projects/{{ project.id }}?module={{ workspace.next_action.target_slug }}" class="btn btn-sm btn-secondary" data-p3-check-dirty>
+      {{ workspace.next_action.cta }} <span aria-hidden="true">→</span>
+    </a>
+  </div>
+
+  <div class="p3-context-card">
+    <div class="p3-struct-head">
+      <strong>Project Memory Summary</strong>
+      <span class="badge">{{ workspace.memory_facts|length }} item(s)</span>
+    </div>
+    {% if workspace.memory_facts %}
+      <dl class="p3-memory-list">
+        {% for fact in workspace.memory_facts %}
+          <div>
+            <dt>{{ fact.label }}</dt>
+            <dd>{{ fact.value }}</dd>
+          </div>
+        {% endfor %}
+      </dl>
+    {% else %}
+      <p class="p1-field-sub" style="margin:0;">Add a project summary or convert a discovery chat to populate shared memory.</p>
+    {% endif %}
+  </div>
+
+  {% if active_module and workspace.view_mode == 'module' %}
+    <div
+      class="p3-context-card p3-module-chat-box"
+      data-module-chat
+      data-chat-url="/projects/{{ project.id }}/modules/{{ active_module.id }}/chat"
+      data-csrf-token="{{ csrf_token }}"
+    >
+      <div class="module-chat-heading">
+        <div>
+          <span class="eyebrow">Module guide</span>
+          <h2>Refine {{ active_module.title }}</h2>
+        </div>
+        <span class="badge">Context</span>
+      </div>
+      <p class="module-chat-intro">
+        Ask questions about <strong>{{ active_module.title }}</strong>. Stored versions stay untouched unless you apply a revision brief.
+      </p>
+
+      <div class="module-chat-messages" data-chat-messages aria-live="polite">
+        <div class="module-chat-bubble is-assistant">
+          Ask what to clarify, test, or refine in {{ active_module.title }}. Any suggested change waits for your review.
+        </div>
+      </div>
+
+      <div class="alert alert-error p3-chat-retry-box" data-chat-error-box hidden role="alert">
+        <span data-chat-error-text>Could not send question.</span>
+        <button type="button" class="btn btn-sm" data-chat-retry-btn>Retry</button>
+      </div>
+
+      <form class="module-chat-form" data-module-chat-form>
+        <label class="sr-only" for="module-chat-input">Question about {{ active_module.title }}</label>
+        <textarea
+          class="textarea"
+          id="module-chat-input"
+          data-chat-input
+          maxlength="1800"
+          rows="3"
+          placeholder="e.g. Suggest measurable pass/fail criteria or interview questions..."
+        ></textarea>
+        <button class="btn btn-primary btn-sm" type="submit" data-chat-submit>Ask about this module</button>
+      </form>
+
+      <div class="module-chat-apply" data-chat-apply hidden>
+        <p data-chat-brief-label></p>
+        <button class="btn btn-secondary btn-sm" type="button" data-chat-apply-button>
+          Review change impact &amp; apply brief
+        </button>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="p3-context-card p3-privacy-card">
+    <strong>Anonymization tip</strong>
+    <p class="p1-field-sub" style="margin:0.25rem 0 0;">
+      {{ workspace.active_state.anonymization_advice }}
+    </p>
+  </div>
+
+  {% if workspace.linked_threads %}
+    <div class="p3-context-card">
+      <strong>Linked Discovery Chats</strong>
+      <ul class="p3-linked-threads">
+        {% for t in workspace.linked_threads %}
+          <li>
+            <a href="/chat/{{ t.id }}" data-p3-check-dirty>{{ t.title }}</a>
+            <small>{{ t.stage|title }}</small>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+</aside>

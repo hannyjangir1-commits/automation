@@ -17,21 +17,22 @@ from app.routes.deps import (
     require_user,
     templates,
 )
+from app.services.ai import AIService
 from app.services.modules import (
     MAX_MODULE_VERSIONS,
     ModuleRuleError,
+    build_project_workspace_context,
     create_custom_module,
     delete_custom_module_confirmed,
     delete_module_version_confirmed,
     edit_module_in_place,
+    get_owned_module,
     list_custom_templates,
     regenerate_module,
     rename_custom_module,
     select_module_version,
     toggle_module_sources,
-    get_owned_module,
 )
-from app.services.ai import AIService
 from app.services.projects import (
     ProjectRuleError,
     archive_project,
@@ -40,6 +41,7 @@ from app.services.projects import (
     duplicate_project,
     export_project_data,
     get_owned_project,
+    list_project_threads,
     toggle_pin_project,
     unarchive_project,
 )
@@ -79,6 +81,8 @@ async def project_workspace(
     request: Request,
     project_id: str,
     module: str = Query(default="startup-idea"),
+    compare_a: int | None = Query(default=None),
+    compare_b: int | None = Query(default=None),
     notice: str = Query(default=""),
     error: str = Query(default=""),
     user: User = Depends(require_user),
@@ -94,11 +98,22 @@ async def project_workspace(
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
+    view_mode = "full-document" if module == "full-document" else "module"
     active_module = next((m for m in project.modules if m.slug == module), None)
     if active_module is None and project.modules:
         active_module = project.modules[0]
 
     custom_templates = await list_custom_templates(db, user.id)
+    linked_threads, recent_threads = await list_project_threads(db, user.id, project.id)
+    workspace = build_project_workspace_context(
+        project,
+        active_module,
+        view_mode=view_mode,
+        linked_threads=linked_threads,
+        recent_threads=recent_threads,
+        compare_a=compare_a,
+        compare_b=compare_b,
+    )
     return templates.TemplateResponse(
         request,
         "project.html",
@@ -110,6 +125,7 @@ async def project_workspace(
             active_module=active_module,
             custom_templates=custom_templates,
             max_versions=MAX_MODULE_VERSIONS,
+            workspace=workspace,
             notice=notice,
             error=error,
         ),
@@ -281,12 +297,32 @@ async def create_custom_module_route(
     )
 
 
+async def _module_error_redirect(
+    db: AsyncSession,
+    *,
+    user_id: str,
+    project_id: str,
+    module_id: str,
+    error_message: str,
+) -> RedirectResponse:
+    module_param = ""
+    try:
+        mod = await get_owned_module(db, user_id, project_id, module_id)
+        module_param = f"module={quote_plus(mod.slug)}&"
+    except ModuleRuleError:
+        module_param = ""
+    return RedirectResponse(
+        url=f"/projects/{project_id}?{module_param}error={quote_plus(error_message)}",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
 @router.post("/{project_id}/modules/{module_id}/edit")
 async def edit_module_route(
     project_id: str,
     module_id: str,
     version_number: int = Form(...),
-    content_markdown: str = Form(...),
+    content_markdown: str = Form(""),
     user: User = Depends(require_user),
     db: AsyncSession = Depends(get_db),
 ) -> RedirectResponse:
@@ -300,9 +336,12 @@ async def edit_module_route(
             new_content=content_markdown,
         )
     except (ProjectRuleError, ModuleRuleError) as exc:
-        return RedirectResponse(
-            url=f"/projects/{project_id}?error={quote_plus(str(exc))}",
-            status_code=status.HTTP_303_SEE_OTHER,
+        return await _module_error_redirect(
+            db,
+            user_id=user.id,
+            project_id=project_id,
+            module_id=module_id,
+            error_message=str(exc),
         )
     return RedirectResponse(
         url=f"/projects/{project_id}?module={mod.slug}&notice=Saved+manual+edit+(no+new+version)",
@@ -333,9 +372,12 @@ async def regenerate_module_route(
             custom_instruction=custom_instruction,
         )
     except (ProjectRuleError, ModuleRuleError) as exc:
-        return RedirectResponse(
-            url=f"/projects/{project_id}?error={quote_plus(str(exc))}",
-            status_code=status.HTTP_303_SEE_OTHER,
+        return await _module_error_redirect(
+            db,
+            user_id=user.id,
+            project_id=project_id,
+            module_id=module_id,
+            error_message=str(exc),
         )
     return RedirectResponse(
         url=f"/projects/{project_id}?module={mod.slug}&notice={quote_plus(f'Generated v{mod.current_version_number}')}",
@@ -368,7 +410,7 @@ async def module_chat_route(
 
     latest = max(module.versions, key=lambda version: version.version_number, default=None)
     knowledge = [project.one_liner, project.summary]
-    ai_result = await AIService(settings).answer_module_question(
+    ai_result = await AIService(settings, quota_key=f"user:{user.id}").answer_module_question(
         module_title=module.title,
         module_slug=module.slug,
         project_title=project.title,

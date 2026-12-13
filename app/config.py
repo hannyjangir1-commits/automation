@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     hf_model: str = "meta-llama/Llama-3.3-70B-Instruct"
     deepseek_api_key: SecretStr = Field(default=SecretStr(""))
     deepseek_model: str = "deepseek-chat"
+    ai_user_hourly_quota: int = 30
+    ai_global_daily_quota: int = 400
+    ai_provider_cooldown_seconds: int = 60
 
     # Google OAuth (Authlib + PKCE)
     google_oauth_client_id: str = ""
@@ -53,7 +56,8 @@ class Settings(BaseSettings):
     google_oauth_redirect_uri: str = "http://127.0.0.1:8000/auth/google/callback"
 
     # Transactional Email
-    email_provider: Literal["console", "supabase_auth", "smtp"] = "console"
+    email_provider: Literal["console", "brevo", "supabase_auth", "smtp"] = "console"
+    brevo_api_key: SecretStr = Field(default=SecretStr(""))
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""

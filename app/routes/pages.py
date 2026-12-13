@@ -24,6 +24,7 @@ from app.services.auth import (
     export_user_account_data,
     revoke_all_user_sessions,
 )
+from app.services.email import get_email_delivery_status
 
 router = APIRouter()
 
@@ -81,6 +82,7 @@ async def toggle_theme_cookie(
 async def onboarding_guide(
     request: Request,
     reopen: int = Query(default=0),
+    email_status: str = Query(default=""),
     user: User = Depends(require_user),
     settings: Settings = Depends(get_app_settings),
 ) -> Response:
@@ -90,7 +92,14 @@ async def onboarding_guide(
     return templates.TemplateResponse(
         request,
         "guide.html",
-        base_template_context(request, settings, user, reopened=bool(reopen)),
+        base_template_context(
+            request,
+            settings,
+            user,
+            reopened=bool(reopen),
+            email_status=email_status,
+            email_delivery_info=get_email_delivery_status(settings),
+        ),
     )
 
 
@@ -119,7 +128,14 @@ async def profile_page(
     return templates.TemplateResponse(
         request,
         "profile.html",
-        base_template_context(request, settings, user, notice=notice, error=error),
+        base_template_context(
+            request,
+            settings,
+            user,
+            notice=notice,
+            error=error,
+            email_delivery_info=get_email_delivery_status(settings),
+        ),
     )
 
 

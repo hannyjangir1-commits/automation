@@ -17,8 +17,8 @@ SESSION_COOKIE_NAME = "vl_session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS", "TRACE"}
 
 _SECRET_PATTERN = re.compile(
-    r"(GEMINI_API_KEY|HF_API_KEY|DEEPSEEK_API_KEY|SMTP_PASSWORD|SESSION_SECRET_KEY|"
-    r"Authorization|Bearer\s+|AIza[0-9A-Za-z_-]{20,}|password=[^&\s]+)",
+    r"(GEMINI_API_KEY|HF_API_KEY|DEEPSEEK_API_KEY|BREVO_API_KEY|SMTP_PASSWORD|SESSION_SECRET_KEY|"
+    r"Authorization|Bearer\s+|api-key|AIza[0-9A-Za-z_-]{20,}|xkeysib-[0-9A-Za-z_-]{12,}|password=[^&\s]+)",
     re.IGNORECASE,
 )
 

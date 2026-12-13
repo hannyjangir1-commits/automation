@@ -6,6 +6,7 @@ from typing import Any
 
 from app.models import (
     BUILTIN_MODULE_DEFINITIONS,
+    ChatThread,
     ModuleVersion,
     Project,
     ProjectKnowledgeChunk,
@@ -80,12 +81,39 @@ async def get_owned_project(
         .execution_options(populate_existing=True)
     )
     if with_modules:
-        stmt = stmt.options(selectinload(Project.modules).selectinload(ProjectModule.versions))
+        stmt = stmt.options(
+            selectinload(Project.modules).selectinload(ProjectModule.versions),
+            selectinload(Project.knowledge_chunks),
+        )
     result = await db.execute(stmt)
     project = result.scalar_one_or_none()
     if project is None:
         raise ProjectRuleError("Project not found.")
     return project
+
+
+async def list_project_threads(
+    db: AsyncSession,
+    user_id: str,
+    project_id: str,
+    *,
+    limit: int = 8,
+) -> tuple[list[ChatThread], list[ChatThread]]:
+    """Return (linked_project_threads, recent_user_threads) scoped to user_id."""
+    linked_res = await db.execute(
+        select(ChatThread)
+        .where(ChatThread.user_id == user_id, ChatThread.project_id == project_id)
+        .options(selectinload(ChatThread.messages))
+        .order_by(ChatThread.updated_at.desc())
+        .limit(limit)
+    )
+    recent_res = await db.execute(
+        select(ChatThread)
+        .where(ChatThread.user_id == user_id)
+        .order_by(ChatThread.updated_at.desc())
+        .limit(limit)
+    )
+    return list(linked_res.scalars().all()), list(recent_res.scalars().all())
 
 
 async def create_project_with_builtin_modules(
@@ -345,18 +373,71 @@ async def delete_project_confirmed(
     await db.commit()
 
 
+def extract_assumptions_from_text(text: str, *, limit: int = 8) -> list[str]:
+    """Extract open assumptions, hypotheses, and unanswered questions as clean plain text."""
+    if not text:
+        return []
+    markers = (
+        "assumption",
+        "hypothesis",
+        "unanswered",
+        "illustrative",
+        "not yet",
+        "untested",
+        "validate",
+        "estimate",
+        "target",
+        "unknown",
+        "?",
+    )
+    results: list[str] = []
+    seen: set[str] = set()
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or line.startswith("---"):
+            continue
+        cleaned = re.sub(r"^[-*•\d.)\s\[\]xX]+", "", line)
+        cleaned = re.sub(r"\*\*([^*]+)\*\*", r"\1", cleaned)
+        cleaned = re.sub(r"__([^_]+)__", r"\1", cleaned)
+        cleaned = sanitize_plain_text(cleaned, max_length=220)
+        if len(cleaned) < 10:
+            continue
+        lower = cleaned.lower()
+        if any(m in lower for m in markers):
+            key = lower[:80]
+            if key not in seen:
+                seen.add(key)
+                results.append(cleaned)
+                if len(results) >= limit:
+                    break
+    return results
+
+
 async def export_project_data(
     db: AsyncSession,
     user_id: str,
     project_id: str,
 ) -> tuple[dict[str, Any], str]:
-    """Return (json_payload, markdown_document) for portable project export."""
+    """Return (json_payload, markdown_document) including contents, dates, sources, and open assumptions."""
     project = await get_owned_project(db, user_id, project_id, with_modules=True)
-    md_lines = [f"# {project.title}", ""]
+    exported_at = _utcnow()
+    md_lines = [
+        f"# {project.title}",
+        "",
+        f"- **Status:** {project.status} | **Pinned:** {'Yes' if project.is_pinned else 'No'}",
+        f"- **Created:** {project.created_at.strftime('%Y-%m-%d %H:%M UTC')} | **Updated:** {project.updated_at.strftime('%Y-%m-%d %H:%M UTC')}",
+        f"- **Exported:** {exported_at.strftime('%Y-%m-%d %H:%M UTC')}",
+        "",
+    ]
     if project.one_liner:
         md_lines.extend([f"*{project.one_liner}*", ""])
     if project.summary:
         md_lines.extend([project.summary, ""])
+
+    all_assumptions: list[str] = []
+    seen_assumptions: set[str] = set()
+    all_sources: list[dict[str, str]] = []
+    seen_urls: set[str] = set()
 
     modules_json: list[dict[str, Any]] = []
     for mod in project.modules:
@@ -365,9 +446,55 @@ async def export_project_data(
             mod.versions[-1] if mod.versions else None,
         )
         content = active_ver.content_markdown if active_ver else ""
-        md_lines.extend(
-            ["---", "", f"## {mod.title} (v{mod.current_version_number})", "", content, ""]
+        mod_assumptions = extract_assumptions_from_text(content, limit=6)
+        for item in mod_assumptions:
+            key = item.lower()[:80]
+            if key not in seen_assumptions:
+                seen_assumptions.add(key)
+                all_assumptions.append(f"[{mod.title}] {item}")
+
+        mod_sources = [
+            {
+                "title": sanitize_plain_text(str(src.get("title", "")), max_length=200),
+                "url": str(src.get("url", "")),
+                "source": sanitize_plain_text(str(src.get("source", "")), max_length=80),
+            }
+            for src in (mod.source_links_json or [])
+            if isinstance(src, dict) and src.get("url")
+        ]
+        for src in mod_sources:
+            if src["url"] not in seen_urls:
+                seen_urls.add(src["url"])
+                all_sources.append(src)
+
+        ver_date = (
+            active_ver.created_at.strftime("%Y-%m-%d %H:%M UTC")
+            if active_ver
+            else mod.updated_at.strftime("%Y-%m-%d %H:%M UTC")
         )
+        stale_note = " | Outdated (needs manual review)" if mod.is_outdated else ""
+        md_lines.extend(
+            [
+                "---",
+                "",
+                f"## {mod.title} (v{mod.current_version_number})",
+                f"*Version date: {ver_date} | Updated: {mod.updated_at.strftime('%Y-%m-%d %H:%M UTC')}{stale_note}*",
+                "",
+                content,
+                "",
+            ]
+        )
+        if mod_sources:
+            md_lines.append("### Research Sources")
+            for src in mod_sources:
+                md_lines.append(f"- {src['source']}: {src['title']} ({src['url']})")
+            md_lines.append("")
+        if mod_assumptions:
+            md_lines.append("### Open Assumptions")
+            for assumption in mod_assumptions:
+                md_lines.append(f"- {assumption}")
+            md_lines.append("")
+
         modules_json.append(
             {
                 "slug": mod.slug,
@@ -375,26 +502,47 @@ async def export_project_data(
                 "is_custom": mod.is_custom,
                 "current_version_number": mod.current_version_number,
                 "is_outdated": mod.is_outdated,
+                "created_at": mod.created_at.isoformat(),
+                "updated_at": mod.updated_at.isoformat(),
+                "sources": mod_sources,
+                "open_assumptions": mod_assumptions,
                 "versions": [
                     {
                         "version_number": v.version_number,
                         "content_markdown": v.content_markdown,
                         "generation_note": v.generation_note,
                         "created_at": v.created_at.isoformat(),
+                        "updated_at": v.updated_at.isoformat(),
                     }
                     for v in mod.versions
                 ],
             }
         )
 
+    if all_assumptions:
+        md_lines.extend(["---", "", "## Open Assumptions Across Modules", ""])
+        for item in all_assumptions:
+            md_lines.append(f"- {item}")
+        md_lines.append("")
+
+    if all_sources:
+        md_lines.extend(["---", "", "## External Research Sources", ""])
+        for src in all_sources:
+            md_lines.append(f"- [{src['source']}] {src['title']} — {src['url']}")
+        md_lines.append("")
+
     payload: dict[str, Any] = {
-        "exported_at": _utcnow().isoformat(),
+        "exported_at": exported_at.isoformat(),
         "id": project.id,
         "title": project.title,
         "one_liner": project.one_liner,
         "summary": project.summary,
         "status": project.status,
         "is_pinned": project.is_pinned,
+        "created_at": project.created_at.isoformat(),
+        "updated_at": project.updated_at.isoformat(),
+        "open_assumptions": all_assumptions,
+        "sources": all_sources,
         "modules": modules_json,
     }
     return payload, "\n".join(md_lines)

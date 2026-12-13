@@ -10,6 +10,7 @@ from app.config import Settings
 from app.db import Base, get_db
 from app.main import create_app
 from app.security.rate_limit import rate_limiter
+from app.services.ai import ai_quota_guard
 from app.services.email import get_console_outbox
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -63,6 +64,7 @@ async def app_instance(
     db_session: AsyncSession,
 ) -> AsyncGenerator[FastAPI, None]:
     await rate_limiter.reset()
+    await ai_quota_guard.reset()
     get_console_outbox().clear()
     application = create_app(custom_settings=test_settings)
 

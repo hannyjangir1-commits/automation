@@ -1,0 +1,72 @@
+<section class="card p3-full-doc-panel" data-workspace-pane="plan" aria-labelledby="full-doc-heading">
+  <header class="p3-full-doc-header">
+    <div>
+      <span class="badge badge-mint">Complete Project Document</span>
+      <h2 id="full-doc-heading">{{ project.title }} — Full Startup Plan</h2>
+      <p class="p1-field-sub">
+        {{ project.one_liner or 'All current stored module versions in one continuous view.' }}
+      </p>
+    </div>
+    <div class="p3-full-doc-actions">
+      <a href="/projects/{{ project.id }}?module={{ active_module.slug if active_module else 'startup-idea' }}" class="btn btn-sm btn-secondary">
+        ← Back to single module
+      </a>
+    </div>
+  </header>
+
+  <nav class="p3-doc-toc" aria-label="Full document sections">
+    <strong>Contents ({{ workspace.full_document_items|length }} modules):</strong>
+    <div class="p3-doc-toc-links">
+      {% for item in workspace.full_document_items %}
+        <a href="#doc-{{ item.module.slug }}" class="p3-doc-toc-chip">
+          {{ item.number }}. {{ item.module.title }}
+          {% if item.module.is_outdated %}• Stale{% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  </nav>
+
+  <div class="p3-doc-stream">
+    {% for item in workspace.full_document_items %}
+      {% set mod = item.module %}
+      <article id="doc-{{ mod.slug }}" class="p3-doc-section {{ 'is-outdated' if mod.is_outdated else '' }}">
+        <div class="p3-doc-sec-head">
+          <div>
+            <h3>{{ item.number }}. {{ mod.title }}</h3>
+            <small class="p1-field-sub">
+              v{{ mod.current_version_number }} •
+              Updated {{ (item.version.created_at if item.version else mod.updated_at).strftime('%Y-%m-%d %H:%M UTC') }}
+              {% if mod.is_custom %}• Custom text-only{% endif %}
+              {% if mod.is_outdated %}• Outdated (review needed){% endif %}
+            </small>
+          </div>
+          <a href="/projects/{{ project.id }}?module={{ mod.slug }}" class="btn btn-sm">Open &amp; Edit</a>
+        </div>
+
+        <div class="markdown-body">{{ item.content | markdown }}</div>
+
+        {% if item.assumptions %}
+          <div class="p3-doc-meta-line">
+            <strong>Open assumptions:</strong>
+            {% for a in item.assumptions %}
+              <span class="p1-assumption-pill">{{ a }}</span>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if item.sources %}
+          <div class="p3-doc-meta-line">
+            <strong>Sources ({{ item.sources|length }}):</strong>
+            {% if mod.show_sources %}
+              {% for src in item.sources %}
+                <a href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.title }}</a>{% if not loop.last %}, {% endif %}
+              {% endfor %}
+            {% else %}
+              <span class="p1-field-sub">Hidden by default — open module to toggle visibility or export to include links.</span>
+            {% endif %}
+          </div>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+</section>

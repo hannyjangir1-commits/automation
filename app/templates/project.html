@@ -1,211 +1,285 @@
 {% extends "base.html" %}
 {% block title %}{{ project.title }} — Venturelume{% endblock %}
 {% block content %}
-<div class="container" style="padding-top:1.5rem;">
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
-    <div>
-      <a href="/dashboard" style="font-size:0.86rem;">← Back to Dashboard</a>
-      <h1 style="margin:0.25rem 0 0;">{{ project.title }}</h1>
-      <p style="margin:0.2rem 0 0;color:var(--text-secondary);font-size:0.92rem;">{{ project.one_liner }}</p>
+<div class="p3-workspace-page" data-p3-workspace data-project-id="{{ project.id }}">
+  <!-- Top Workspace Header Bar -->
+  <header class="p3-workspace-topbar">
+    <div class="p3-topbar-crumbs">
+      <a href="/dashboard" class="p3-crumb-link" data-p3-check-dirty>Projects</a>
+      <span aria-hidden="true">/</span>
+      <span class="p3-crumb-project">{{ project.title }}</span>
+      <span aria-hidden="true">/</span>
+      <strong class="p3-crumb-current">
+        {% if workspace.view_mode == 'full-document' %}
+          Full Document
+        {% elif active_module %}
+          {{ active_module.title }}
+        {% endif %}
+      </strong>
+      {% if project.is_pinned %}<span class="badge badge-mint">Pinned</span>{% endif %}
+      <span class="badge">{{ project.status|title }}</span>
     </div>
-    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-      <a href="/projects/{{ project.id }}/export?fmt=markdown" class="btn btn-sm">Export Markdown</a>
-      <a href="/projects/{{ project.id }}/export?fmt=json" class="btn btn-sm">Export JSON</a>
+
+    <div class="p3-topbar-controls">
+      {% if workspace.view_mode == 'full-document' %}
+        <a
+          href="/projects/{{ project.id }}?module={{ active_module.slug if active_module else 'startup-idea' }}"
+          class="btn btn-sm"
+          data-p3-check-dirty
+        >Module view</a>
+      {% else %}
+        <a
+          href="/projects/{{ project.id }}?module=full-document"
+          class="btn btn-sm"
+          data-p3-check-dirty
+        >Full document</a>
+      {% endif %}
+
+      <button
+        type="button"
+        class="btn btn-sm p3-context-toggle-btn"
+        data-p3-toggle-context
+        aria-expanded="true"
+      >Hide context</button>
+
+      <details class="p3-export-details">
+        <summary class="btn btn-sm btn-primary">Export</summary>
+        <div class="p3-export-popover" role="region" aria-label="Export project options">
+          <strong>Export {{ project.title }}</strong>
+          <p class="p1-field-sub">
+            Includes stored module contents ({{ workspace.export_summary.populated_count }}/{{ workspace.export_summary.module_count }} populated),
+            timestamps (updated {{ workspace.export_summary.updated_at_str }}),
+            {{ workspace.export_summary.total_sources }} research source(s), and
+            {{ workspace.export_summary.total_assumptions }} extracted open assumption(s).
+          </p>
+          <p class="p1-field-sub">Unsaved editor changes are excluded until you click Save.</p>
+          <div class="p3-export-links">
+            <a href="/projects/{{ project.id }}/export?fmt=markdown" class="btn btn-sm btn-primary">
+              Export Markdown (.md)
+            </a>
+            <a href="/projects/{{ project.id }}/export?fmt=json" class="btn btn-sm btn-secondary">
+              Export JSON (.json)
+            </a>
+          </div>
+        </div>
+      </details>
     </div>
-  </div>
+  </header>
 
   {% if notice %}
-    <div class="alert alert-success" role="status">{{ notice }}</div>
+    <div class="alert alert-success p3-alert-bar" role="status">{{ notice }}</div>
   {% endif %}
   {% if error %}
-    <div class="alert alert-error" role="alert">{{ error }}</div>
+    <div class="alert alert-error p3-alert-bar" role="alert" tabindex="-1" data-autofocus-error="true">{{ error }}</div>
   {% endif %}
 
-  <div class="workspace-grid">
-    <aside class="card project-module-sidebar">
-      <h2 style="margin-top:0;font-size:1.05rem;">Startup Modules</h2>
-      <div class="module-nav-list">
-        {% for mod in project.modules %}
-          <div class="module-nav-item {{ 'is-active' if active_module and mod.id == active_module.id else '' }} {{ 'is-outdated' if mod.is_outdated else '' }}">
-            <a href="/projects/{{ project.id }}?module={{ mod.slug }}" style="color:inherit;flex:1;">
-              {{ mod.title }}
-              {% if mod.is_custom %}<span class="badge">Custom</span>{% endif %}
-            </a>
-            <span class="badge">v{{ mod.current_version_number }}</span>
-            {% if mod.is_outdated %}
-              <form method="post" action="/projects/{{ project.id }}/modules/{{ mod.id }}/regenerate" style="display:inline;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button type="submit" class="btn btn-sm" title="Regenerate outdated module">↻</button>
-              </form>
-            {% endif %}
-          </div>
-        {% endfor %}
-      </div>
+  <!-- Mobile View Switcher Tabs (360px / <= 900px) -->
+  <div class="p3-mobile-tabs" role="tablist" aria-label="Project workspace panes">
+    <button type="button" class="p1-ws-tab" role="tab" aria-selected="false" data-p3-mobile-tab="modules">
+      Modules
+    </button>
+    <button type="button" class="p1-ws-tab is-active" role="tab" aria-selected="true" data-p3-mobile-tab="plan">
+      Plan
+    </button>
+    <button type="button" class="p1-ws-tab" role="tab" aria-selected="false" data-p3-mobile-tab="context">
+      Context
+    </button>
+    <a
+      href="/projects/{{ project.id }}?module=full-document"
+      class="p1-ws-tab {{ 'is-active' if workspace.view_mode == 'full-document' else '' }}"
+      data-p3-check-dirty
+    >Full Doc</a>
+  </div>
 
-      <hr style="border:0;border-top:1px solid var(--border-subtle);margin:1.1rem 0;">
-      <h3 style="font-size:0.98rem;margin-top:0;">Add Custom Module (Text-only)</h3>
-      <form method="post" action="/projects/{{ project.id }}/modules/custom">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-group">
-          <label class="form-label" for="custom_title">Module Title</label>
-          <input class="input" id="custom_title" name="title" type="text" required minlength="2" maxlength="120" placeholder="e.g., Campus Pilot Plan">
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="custom_prompt">Focus / Instruction</label>
-          <textarea class="textarea" id="custom_prompt" name="prompt_instruction" style="min-height:70px;" placeholder="Optional custom guidance..."></textarea>
-        </div>
-        <label style="display:flex;gap:0.45rem;align-items:center;font-size:0.84rem;margin-bottom:0.5rem;">
-          <input type="checkbox" name="allow_live_research" value="true" checked>
-          Use live public research fallback if needed
-        </label>
-        <label style="display:flex;gap:0.45rem;align-items:center;font-size:0.84rem;margin-bottom:0.85rem;">
-          <input type="checkbox" name="save_as_template" value="true">
-          Save as reusable template
-        </label>
-        <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">+ Create Custom Module</button>
-      </form>
+  <!-- Resizable 3-Pane Workspace Grid -->
+  <div class="p3-workspace-grid" data-p3-split-grid>
+    {% include "partials/project_sidebar.html" %}
 
-      {% if custom_templates %}
-        <div style="margin-top:0.9rem;">
-          <strong style="font-size:0.82rem;color:var(--text-secondary);">Saved Templates:</strong>
-          <ul style="padding-left:1rem;margin:0.35rem 0 0;font-size:0.82rem;color:var(--text-muted);">
-            {% for t in custom_templates %}
-              <li>{{ t.title }}</li>
-            {% endfor %}
-          </ul>
-        </div>
-      {% endif %}
-    </aside>
+    <main class="p3-plan-main" data-workspace-pane="plan">
+      {% if workspace.view_mode == 'full-document' %}
+        {% include "partials/project_full_document.html" %}
+      {% elif active_module %}
+        {% set latest_version_num = active_module.versions | map(attribute='version_number') | max if active_module.versions else 1 %}
+        {% set displayed_version = (active_module.versions | selectattr('version_number', 'equalto', active_module.current_version_number) | first) or active_module.versions[-1] %}
 
-    {% if active_module %}
-      {% set latest_version_num = active_module.versions | map(attribute='version_number') | max if active_module.versions else 1 %}
-      {% set displayed_version = (active_module.versions | selectattr('version_number', 'equalto', active_module.current_version_number) | first) or active_module.versions[-1] %}
-
-      <section class="card module-panel {{ 'is-outdated' if active_module.is_outdated else '' }}">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.75rem;border-bottom:1px solid var(--border-subtle);padding-bottom:1rem;">
-          <div>
-            <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">
-              <h2 style="margin:0;">{{ active_module.title }}</h2>
-              <span class="badge badge-amber">v{{ displayed_version.version_number }} / {{ max_versions }} max</span>
-              {% if active_module.is_outdated %}
-                <span class="badge">Outdated • Regenerate manually</span>
-              {% endif %}
-              {% if displayed_version.version_number < latest_version_num %}
-                <span class="badge badge-cyan">Read-only old version</span>
-              {% endif %}
+        <section class="card module-panel p3-module-card {{ 'is-outdated' if active_module.is_outdated else '' }}">
+          <div class="p3-module-header">
+            <div class="p3-module-title-block">
+              <div class="p3-badge-strip">
+                <span class="badge badge-amber">v{{ displayed_version.version_number }} / {{ max_versions }} max</span>
+                <span class="badge {{ 'badge-mint' if workspace.active_state.draft_tone == 'mint' else '' }}">
+                  {{ workspace.active_state.draft_label }}
+                </span>
+                <span class="badge {{ 'badge-mint' if workspace.active_state.evidence_tone == 'mint' else 'badge-amber' }}">
+                  {{ workspace.active_state.evidence_label }}
+                </span>
+                {% if workspace.active_state.has_unverified_numbers %}
+                  <span class="badge badge-amber">Illustrative assumptions</span>
+                {% endif %}
+                {% if active_module.is_outdated %}
+                  <span class="badge badge-amber">Outdated • Review manually</span>
+                {% endif %}
+                {% if displayed_version.version_number < latest_version_num %}
+                  <span class="badge badge-cyan">Read-only historical version</span>
+                {% endif %}
+              </div>
+              <h1>{{ active_module.title }}</h1>
+              <p class="p3-module-sub">{{ workspace.structured_view.subtitle }}</p>
+              <small class="p1-field-sub">
+                Version timestamp: {{ displayed_version.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                • {{ displayed_version.generation_note or 'Initial setup' }}
+              </small>
             </div>
-            <small style="color:var(--text-muted);">
-              Timestamp: {{ displayed_version.created_at.strftime('%Y-%m-%d %H:%M UTC') }} • {{ displayed_version.generation_note }}
-            </small>
           </div>
 
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-            <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/regenerate">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="use_live_research" value="true">
-              <input type="hidden" name="custom_instruction" id="module-regeneration-brief" value="">
-              <button type="submit" class="btn btn-sm btn-primary">↻ Regenerate (New Version)</button>
-            </form>
-          </div>
-        </div>
-
-        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;margin:0.85rem 0;">
-          <span style="font-size:0.84rem;color:var(--text-secondary);">Versions:</span>
-          {% for ver in active_module.versions %}
-            <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/version/{{ ver.version_number }}" style="display:inline;">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <button type="submit" class="btn btn-sm {{ 'btn-secondary' if ver.version_number == displayed_version.version_number else '' }}">
-                v{{ ver.version_number }} ({{ ver.created_at.strftime('%m/%d %H:%M') }})
-              </button>
-            </form>
-          {% endfor %}
-
-          {% if active_module.versions|length > 1 %}
-            <details style="display:inline-block;margin-left:0.5rem;">
-              <summary style="cursor:pointer;font-size:0.82rem;color:var(--danger);">Delete v{{ displayed_version.version_number }}...</summary>
-              <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/version/{{ displayed_version.version_number }}/delete" style="display:inline-flex;gap:0.4rem;align-items:center;margin-top:0.35rem;">
+          {% if active_module.is_outdated %}
+            <div class="alert p3-stale-banner" role="note">
+              <div>
+                <strong>Module marked outdated:</strong> {{ workspace.active_state.stale_reason }}
+              </div>
+              <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/regenerate">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="confirm_delete" value="yes">
-                <button type="submit" class="btn btn-sm btn-danger">Confirm Delete &amp; Renumber</button>
+                <button type="submit" class="btn btn-sm btn-primary" data-p3-check-dirty>↻ Regenerate now</button>
               </form>
-            </details>
+            </div>
           {% endif %}
-        </div>
 
-        <div class="card" style="background:var(--bg-elevated);margin-bottom:1.1rem;">
-          <div class="markdown-body">{{ displayed_version.content_markdown | markdown }}</div>
-        </div>
+          {% include "partials/project_version_controls.html" %}
 
-        {% if active_module.source_links_json %}
-          <div style="margin-bottom:1rem;">
-            <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/toggle-sources" style="display:inline;">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <button type="submit" class="btn btn-sm">
-                {{ "Hide Research Sources" if active_module.show_sources else "Show Research Sources" }}
-              </button>
-            </form>
-            {% if active_module.show_sources %}
-              <ul style="margin:0.65rem 0 0;padding-left:1.2rem;font-size:0.86rem;color:var(--text-secondary);">
-                {% for src in active_module.source_links_json %}
-                  <li>
-                    <strong>{{ src.source }}:</strong>
-                    <a href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.title }}</a>
-                  </li>
-                {% endfor %}
-              </ul>
+          <!-- Structured treatment tailored to module -->
+          <div class="p3-treatment-region" aria-label="{{ active_module.title }} structured view">
+            {% include "partials/project_module_treatments.html" %}
+          </div>
+
+          <!-- Hidden-by-default Research Sources -->
+          <div class="p3-sources-panel">
+            {% if active_module.source_links_json %}
+              <div class="p3-sources-row">
+                <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/toggle-sources">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn btn-sm" data-p3-check-dirty>
+                    {{ "Hide Research Sources" if active_module.show_sources else "Show Research Sources (" ~ active_module.source_links_json|length ~ ")" }}
+                  </button>
+                </form>
+                <span class="p1-field-sub">Research links stay hidden unless requested.</span>
+              </div>
+              {% if active_module.show_sources %}
+                <ul class="p3-source-list">
+                  {% for src in active_module.source_links_json %}
+                    <li>
+                      <strong>{{ src.source }}:</strong>
+                      <a href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.title }}</a>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            {% else %}
+              <p class="p1-field-sub" style="margin:0;">
+                Sources: No external web links used in this version (grounded in your project knowledge).
+              </p>
             {% endif %}
           </div>
-        {% endif %}
 
-        {% if displayed_version.version_number == latest_version_num %}
-          <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/edit">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <input type="hidden" name="version_number" value="{{ displayed_version.version_number }}">
-            <div class="form-group">
-              <label class="form-label" for="module_editor">Edit Current Version (saves in-place; does not create a new version)</label>
-              <textarea class="textarea" id="module_editor" name="content_markdown" style="min-height:190px;">{{ displayed_version.content_markdown }}</textarea>
+          <!-- Rendered Safe Markdown Source -->
+          <section id="p3-markdown-source" class="p3-markdown-section" aria-label="Rendered markdown document">
+            <div class="p3-struct-head">
+              <strong>Rendered Markdown (Source of truth)</strong>
+              <span class="badge">v{{ displayed_version.version_number }}</span>
             </div>
-            <button type="submit" class="btn btn-primary">Save Manual Edit</button>
-          </form>
-        {% else %}
-          <div class="alert" role="note">
-            You are viewing an older version (<strong>v{{ displayed_version.version_number }}</strong>), which is read-only. Switch to <strong>v{{ latest_version_num }}</strong> to edit manually.
-          </div>
-        {% endif %}
+            <div class="p3-rendered-markdown-card">
+              <div class="markdown-body">{{ displayed_version.content_markdown | markdown }}</div>
+            </div>
+          </section>
 
-        {% if active_module.is_custom %}
-          <hr style="border:0;border-top:1px solid var(--border-subtle);margin:1.25rem 0;">
-          <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-end;">
-            <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/rename" style="display:flex;gap:0.5rem;align-items:center;">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <label class="sr-only" for="rename_custom">Rename module</label>
-              <input class="input" id="rename_custom" name="new_title" type="text" required value="{{ active_module.title }}" style="width:220px;">
-              <button type="submit" class="btn btn-sm">Rename</button>
-            </form>
-            <details>
-              <summary style="cursor:pointer;font-size:0.85rem;color:var(--danger);">Delete custom module...</summary>
-              <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/delete" style="margin-top:0.45rem;">
+          <!-- Manual Markdown Editor (only for latest version; old versions read-only) -->
+          <section class="p3-editor-section" id="p3-editor-section" aria-label="Manual markdown editor">
+            {% if displayed_version.version_number == latest_version_num %}
+              <form
+                method="post"
+                action="/projects/{{ project.id }}/modules/{{ active_module.id }}/edit"
+                data-p3-editor-form
+              >
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="confirm_delete" value="yes">
-                <button type="submit" class="btn btn-sm btn-danger">Confirm Delete Module</button>
+                <input type="hidden" name="version_number" value="{{ displayed_version.version_number }}">
+                <div class="p3-editor-header">
+                  <div>
+                    <label class="form-label" for="module_editor">
+                      Edit Markdown Source (saves in-place; never creates a new version)
+                    </label>
+                    <small class="p1-field-sub">Tip: Replace personal names/emails with anonymized labels before saving.</small>
+                  </div>
+                  <div class="p3-editor-tools">
+                    <span class="badge badge-amber" data-p3-dirty-badge hidden>Unsaved edits</span>
+                    <button type="button" class="btn btn-sm" data-p3-editor-undo disabled>Undo</button>
+                    <button type="button" class="btn btn-sm" data-p3-editor-revert disabled>Restore saved</button>
+                  </div>
+                </div>
+                <textarea
+                  class="textarea p3-markdown-textarea"
+                  id="module_editor"
+                  name="content_markdown"
+                  data-p3-markdown-editor
+                  data-initial-content="{{ displayed_version.content_markdown }}"
+                  rows="10"
+                >{{ displayed_version.content_markdown }}</textarea>
+                <div class="p3-editor-footer">
+                  <button type="submit" class="btn btn-primary" data-submit-loading="Saving...">
+                    Save Manual Edit
+                  </button>
+                  <span class="p1-field-sub">Edits reflect in the structured view above after saving.</span>
+                </div>
               </form>
-            </details>
-          </div>
-        {% endif %}
-      </section>
+            {% else %}
+              <div class="alert" role="note">
+                <strong>Read-only historical snapshot:</strong> You are viewing <strong>v{{ displayed_version.version_number }}</strong>.
+                Switch back to <strong>v{{ latest_version_num }}</strong> above to edit manually or restore notes.
+              </div>
+            {% endif %}
+          </section>
 
-      <aside class="card module-chat-panel" data-module-chat data-chat-url="/projects/{{ project.id }}/modules/{{ active_module.id }}/chat" data-csrf-token="{{ csrf_token }}">
-        <div class="module-chat-heading"><div><span class="eyebrow">Module guide</span><h2>Refine this output</h2></div><span class="badge">Focused</span></div>
-        <p class="module-chat-intro">Ask about <strong>{{ active_module.title }}</strong>. Your stored version stays unchanged until you choose to apply a brief and regenerate.</p>
-        <div class="module-chat-messages" data-chat-messages aria-live="polite"><div class="module-chat-bubble is-assistant">Tell me what you want to understand, improve, or add to this module.</div></div>
-        <form class="module-chat-form" data-module-chat-form>
-          <label class="sr-only" for="module-chat-input">Question about this module</label>
-          <textarea class="textarea" id="module-chat-input" data-chat-input maxlength="1800" rows="3" placeholder="e.g. Make the success metrics more measurable..."></textarea>
-          <button class="btn btn-primary btn-sm" type="submit" data-chat-submit>Ask about this module</button>
-        </form>
-        <div class="module-chat-apply" data-chat-apply hidden><p data-chat-brief-label></p><button class="btn btn-secondary btn-sm" type="button" data-chat-apply-button>Use brief and regenerate</button></div>
-      </aside>
-    {% endif %}
+          {% if active_module.is_custom %}
+            <section class="p3-custom-manage" aria-label="Manage custom module">
+              <h3>Custom module settings</h3>
+              <div class="p3-custom-manage-row">
+                <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/rename" class="p3-rename-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <label class="sr-only" for="rename_custom">Rename module</label>
+                  <input class="input" id="rename_custom" name="new_title" type="text" required minlength="2" maxlength="120" value="{{ active_module.title }}">
+                  <button type="submit" class="btn btn-sm">Rename module</button>
+                </form>
+
+                <details class="p3-inline-details">
+                  <summary class="p3-danger-summary">Delete custom module...</summary>
+                  <div class="p3-inline-popover">
+                    <p class="p1-field-sub">Permanently removes this custom module and its versions.</p>
+                    <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/delete">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="confirm_delete" value="yes">
+                      <button type="submit" class="btn btn-sm btn-danger">Confirm Delete Module</button>
+                    </form>
+                  </div>
+                </details>
+              </div>
+            </section>
+          {% endif %}
+        </section>
+      {% endif %}
+    </main>
+
+    <!-- Keyboard & pointer vertical split resizer -->
+    <div
+      class="p3-split-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize plan and context panels"
+      aria-valuemin="280"
+      aria-valuemax="560"
+      aria-valuenow="360"
+      tabindex="0"
+      data-p3-split-resizer
+    ></div>
+
+    {% include "partials/project_context_pane.html" %}
   </div>
 </div>
 {% endblock %}

@@ -1,0 +1,836 @@
+{% set sv = workspace.structured_view %}
+{% set treatment = sv.treatment %}
+
+{% if treatment == 'startup-idea' %}
+  <div class="p3-project-banner">
+    <div class="p3-banner-id">
+      <span class="p1-project-badge-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3Z"/>
+        </svg>
+      </span>
+      <div>
+        <h3>{{ project.title }}</h3>
+        <p>{{ project.one_liner or 'Add a one-line description when ready.' }}</p>
+      </div>
+    </div>
+    <div class="p3-banner-meta">
+      <span class="badge badge-mint">Stage: Discover</span>
+    </div>
+  </div>
+
+  <div class="p3-three-col">
+    <article class="p3-struct-card">
+      <div class="p3-struct-head">
+        <strong>What you shared</strong>
+        <span class="badge badge-mint">Your input</span>
+      </div>
+      {% if sv.what_you_told_us %}
+        <ul class="p3-bullet-list">
+          {% for item in sv.what_you_told_us %}
+            <li>{{ item }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="p3-empty-copy">Not captured yet. Edit Markdown below or start a discovery chat.</p>
+      {% endif %}
+    </article>
+
+    <article class="p3-struct-card is-tinted">
+      <div class="p3-struct-head">
+        <strong>Suggested direction</strong>
+        <span class="badge">Draft direction</span>
+      </div>
+      {% if sv.suggested_direction_title %}
+        <h4 class="p3-card-subhead">{{ sv.suggested_direction_title }}</h4>
+        <p class="p3-card-copy">{{ sv.suggested_direction_body }}</p>
+      {% else %}
+        <p class="p3-empty-copy">Generate or write your direction inside the Markdown editor below.</p>
+      {% endif %}
+    </article>
+
+    <article class="p3-struct-card">
+      <div class="p3-struct-head">
+        <strong>Still unanswered</strong>
+        <span class="badge badge-amber">Assumptions</span>
+      </div>
+      {% if sv.still_unanswered %}
+        <ul class="p3-bullet-list">
+          {% for q in sv.still_unanswered %}
+            <li>{{ q }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="p3-empty-copy">Add open questions or assumptions in Markdown to track what needs proof.</p>
+      {% endif %}
+    </article>
+  </div>
+
+  <div class="p3-banner-actions-row">
+    {% if sv.primary_thread_id %}
+      <a href="/chat/{{ sv.primary_thread_id }}" class="btn btn-sm">Open original conversation</a>
+    {% endif %}
+    <div class="p3-next-strip">
+      <div>
+        <small>Recommended next action</small>
+        <strong>{{ workspace.next_action.title }}</strong>
+      </div>
+      <a href="/projects/{{ project.id }}?module={{ workspace.next_action.target_slug }}" class="btn btn-sm btn-primary" data-p3-check-dirty>
+        {{ workspace.next_action.cta }} <span aria-hidden="true">→</span>
+      </a>
+    </div>
+  </div>
+
+{% elif treatment == 'problem-target-customer' %}
+  <div class="p3-two-col-asymmetric">
+    <article class="p3-struct-card">
+      <div class="p3-struct-head">
+        <strong>Target Customer Profile</strong>
+      </div>
+      <div class="p3-profile-intro">
+        <span class="p3-customer-avatar" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="48" height="48" fill="none">
+            <rect width="48" height="48" rx="10" fill="var(--vl-emerald-soft)"/>
+            <circle cx="24" cy="18" r="7" stroke="var(--vl-emerald)" stroke-width="2"/>
+            <path d="M12 38c1.5-6.2 6.5-9.5 12-9.5s10.5 3.3 12 9.5" stroke="var(--vl-emerald)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <div>
+          <h3 class="p3-card-title">{{ sv.customer_title }}</h3>
+          <p class="p3-card-copy">{{ sv.customer_summary }}</p>
+        </div>
+      </div>
+
+      {% if sv.kv_tags %}
+        <div class="p3-tag-row">
+          {% for kv in sv.kv_tags %}
+            <span class="p3-info-chip"><strong>{{ kv.label }}:</strong> {{ kv.value }}</span>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <dl class="p3-kv-table">
+        <div>
+          <dt>Job to be done / Pain</dt>
+          <dd>{{ sv.job_to_be_done }}</dd>
+        </div>
+        <div>
+          <dt>Current workaround</dt>
+          <dd>{{ sv.workaround }}</dd>
+        </div>
+        <div>
+          <dt>Evidence status</dt>
+          <dd>{{ 'Interview notes recorded' if sv.findings else 'Not yet interviewed' }}</dd>
+        </div>
+      </dl>
+    </article>
+
+    <div class="p3-stack-col">
+      <article class="p3-struct-card">
+        <div class="p3-struct-head">
+          <strong>Evidence</strong>
+          <span class="badge {{ 'badge-mint' if sv.findings else 'badge-amber' }}">
+            {{ 'Interview log' if sv.findings else 'Not tested' }}
+          </span>
+        </div>
+        {% if sv.findings %}
+          <ul class="p3-bullet-list">
+            {% for f in sv.findings[:4] %}
+              <li>{{ f.summary }}</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="p3-empty-panel">
+            <strong>Not yet interviewed</strong>
+            <p>No customer interviews or direct validation findings have been recorded yet.</p>
+            <a href="/projects/{{ project.id }}?module=customer-interviews" class="btn btn-sm btn-primary" data-p3-check-dirty>
+              + Plan customer interviews
+            </a>
+          </div>
+        {% endif %}
+      </article>
+
+      <article class="p3-struct-card">
+        <div class="p3-struct-head">
+          <strong>Key Assumptions</strong>
+          <span class="badge badge-amber">Needs validation</span>
+        </div>
+        {% if sv.assumptions %}
+          <ul class="p3-assumption-list">
+            {% for item in sv.assumptions %}
+              <li><span class="badge badge-mint">Assumption</span> <span>{{ item }}</span></li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="p3-empty-copy">Add target user assumptions below to track what interviews need to verify.</p>
+        {% endif %}
+      </article>
+    </div>
+  </div>
+
+{% elif treatment == 'business-model-canvas' %}
+  <div class="p3-callout-strip">
+    <span class="badge badge-mint">Business Model Canvas</span>
+    <span>Nine-block snapshot parsed from your Markdown source. Empty blocks highlight gaps to fill or test.</span>
+  </div>
+  <div class="p3-bmc-grid">
+    {% set top_blocks = [
+      ('Key Partners', 'partners'),
+      ('Key Activities', 'activities'),
+      ('Key Resources', 'resources'),
+      ('Value Propositions', 'value'),
+      ('Customer Relationships', 'relationships'),
+      ('Channels', 'channels'),
+      ('Customer Segments', 'segments')
+    ] %}
+    {% for label, area in top_blocks %}
+      <article class="p3-bmc-cell p3-bmc-{{ area }}">
+        <h4>{{ label }}</h4>
+        {% set entries = sv.canvas_blocks.get(label, []) %}
+        {% if entries %}
+          <ul class="p3-bullet-list">
+            {% for item in entries %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="p3-empty-copy">Not defined yet in Markdown.</p>
+        {% endif %}
+      </article>
+    {% endfor %}
+
+    <article class="p3-bmc-cell p3-bmc-costs">
+      <h4>Cost Structure</h4>
+      {% set cost_entries = sv.canvas_blocks.get('Cost Structure', []) %}
+      {% if cost_entries %}
+        <ul class="p3-bullet-list">
+          {% for item in cost_entries %}<li>{{ item }}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <p class="p3-empty-copy">Target free-tier hosting where possible; specify costs in Markdown.</p>
+      {% endif %}
+    </article>
+
+    <article class="p3-bmc-cell p3-bmc-revenue">
+      <h4>Revenue Streams</h4>
+      {% set rev_entries = sv.canvas_blocks.get('Revenue Streams', []) %}
+      {% if rev_entries %}
+        <ul class="p3-bullet-list">
+          {% for item in rev_entries %}<li>{{ item }}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <p class="p3-empty-copy">Document pricing or institutional pilot hypothesis in Markdown.</p>
+      {% endif %}
+    </article>
+  </div>
+
+  {% if sv.other_notes %}
+    <div class="p3-struct-card" style="margin-top:0.85rem;">
+      <strong>Canvas notes &amp; hypotheses</strong>
+      <ul class="p3-bullet-list" style="margin-top:0.45rem;">
+        {% for note in sv.other_notes %}<li>{{ note }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+{% elif treatment == 'market-analysis' %}
+  <div class="p3-struct-card" data-p3-market-calc>
+    <div class="p3-struct-head">
+      <strong>Reachable Market Assumptions</strong>
+      <span class="badge badge-amber">Illustrative assumptions — not verified research</span>
+    </div>
+    <p class="p1-field-sub">Explore how initial sizing assumptions scale before running enrollment or footfall checks.</p>
+    <div class="p3-equation-row">
+      <label class="p3-eq-box">
+        <small>Target pool (Assumption)</small>
+        <input type="number" min="0" step="50" class="input p3-eq-input" data-market-pool value="{{ sv.pool_default or '1000' }}" aria-label="Target user pool assumption">
+      </label>
+      <span class="p3-eq-op" aria-hidden="true">×</span>
+      <label class="p3-eq-box">
+        <small>Reach rate % (Assumption)</small>
+        <input type="number" min="0" max="100" step="1" class="input p3-eq-input" data-market-pct value="{{ sv.pct_default or '20' }}" aria-label="Reach percentage assumption">
+      </label>
+      <span class="p3-eq-op" aria-hidden="true">=</span>
+      <div class="p3-eq-result" aria-live="polite">
+        <strong data-market-output>200</strong>
+        <small>potential users (illustrative, not paying customers)</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="p3-two-col-asymmetric" style="margin-top:1rem;">
+    <article class="p3-struct-card">
+      <div class="p3-struct-head">
+        <strong>User Segments</strong>
+      </div>
+      {% if sv.segments_table and sv.segments_table.rows %}
+        <div class="p3-table-wrap">
+          <table class="p3-table">
+            <thead>
+              <tr>
+                {% for h in sv.segments_table.headers %}<th>{{ h }}</th>{% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in sv.segments_table.rows %}
+                <tr>{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="p3-empty-copy">Add a Markdown table (Segment | Description | Example Size | Relevance) or segment bullets below.</p>
+      {% endif %}
+    </article>
+
+    <article class="p3-struct-card">
+      <div class="p3-struct-head">
+        <strong>Research Needed</strong>
+        <span class="badge">Verify next</span>
+      </div>
+      {% if sv.research_items %}
+        <ul class="p3-bullet-list">
+          {% for item in sv.research_items %}<li>{{ item }}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <ul class="p3-bullet-list">
+          <li>Confirm actual target population size from primary campus or industry counts.</li>
+          <li>Verify frequency of problem occurrence via user interviews.</li>
+          <li>Check decision-maker or purchasing authority if institutional rollout is planned.</li>
+        </ul>
+      {% endif %}
+    </article>
+  </div>
+
+{% elif treatment == 'competitor-analysis' %}
+  <article class="p3-struct-card">
+    <div class="p3-struct-head">
+      <strong>{{ project.title }} alternatives comparison</strong>
+      <span class="badge">Direct &amp; workaround alternatives</span>
+    </div>
+    {% if sv.competitor_rows %}
+      <div class="p3-table-wrap">
+        <table class="p3-table">
+          <thead>
+            <tr>
+              <th>Alternative</th>
+              <th>Strength</th>
+              <th>Gap to investigate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in sv.competitor_rows %}
+              <tr class="{{ 'is-highlighted-row' if row.is_proposal else '' }}">
+                <td><strong>{{ row.name }}</strong></td>
+                <td>{{ row.strength }}</td>
+                <td>{{ row.gap }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="p3-empty-copy">Add competitors or current student workarounds using Markdown bullets or a table to render the comparison matrix.</p>
+    {% endif %}
+  </article>
+
+  <div class="p3-diff-callout">
+    <span class="badge badge-mint">Differentiation hypothesis</span>
+    <p>{{ sv.differentiation_hypothesis or 'State how your product beats manual workarounds without claiming verified preference yet.' }}</p>
+  </div>
+
+{% elif treatment == 'idea-validation' %}
+  {% set spot = sv.spotlight %}
+  <div class="p3-three-col">
+    <article class="p3-struct-card">
+      <div class="p3-struct-head"><strong>Hypothesis</strong><span class="badge badge-amber">Assumption</span></div>
+      <p class="p3-card-copy">{{ spot.hypothesis if spot else 'Define one falsifiable assumption in Markdown to test this week.' }}</p>
+    </article>
+    <article class="p3-struct-card">
+      <div class="p3-struct-head"><strong>Experiment plan</strong></div>
+      <p class="p3-card-copy">{{ spot.method if spot else 'Plan a 10–15 user interview script or small prototype test.' }}</p>
+      <a href="/projects/{{ project.id }}?module=customer-interviews" class="btn btn-sm btn-primary" style="margin-top:0.6rem;" data-p3-check-dirty>
+        Prepare interviews
+      </a>
+    </article>
+    <article class="p3-struct-card">
+      <div class="p3-struct-head">
+        <strong>Decision rule</strong>
+        <span class="badge">{{ spot.result if spot else 'Not tested' }}</span>
+      </div>
+      <p class="p3-card-copy">{{ spot.criterion if spot else 'Set an explicit pass threshold before running interviews.' }}</p>
+    </article>
+  </div>
+
+  <article class="p3-struct-card" style="margin-top:1rem;">
+    <div class="p3-struct-head">
+      <strong>Experiment Board</strong>
+      <span class="badge">Evidence status accurate</span>
+    </div>
+    {% if sv.experiments %}
+      <div class="p3-table-wrap">
+        <table class="p3-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Hypothesis (assumption)</th>
+              <th>Method</th>
+              <th>Success criterion</th>
+              <th>Result</th>
+              <th>Decision</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ex in sv.experiments %}
+              <tr>
+                <td><strong>{{ ex.id }}</strong></td>
+                <td>{{ ex.hypothesis }}</td>
+                <td>{{ ex.method }}</td>
+                <td>{{ ex.criterion }}</td>
+                <td><span class="badge">{{ ex.result }}</span></td>
+                <td>{{ ex.decision }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="p3-empty-copy">No experiments recorded yet. Document a hypothesis and test criteria in Markdown.</p>
+    {% endif %}
+  </article>
+
+{% elif treatment == 'customer-interviews' %}
+  <div class="alert" role="note" style="margin-bottom:0.9rem;">
+    <strong>Privacy &amp; anonymization advice:</strong> {{ workspace.active_state.anonymization_advice }}
+  </div>
+
+  <div class="p3-struct-card" data-p3-interview-tabs>
+    <div class="p3-subtab-bar" role="tablist" aria-label="Interview workspace views">
+      <button type="button" class="p1-ws-tab is-active" role="tab" aria-selected="true" data-subtab-btn="script">
+        Interview script ({{ sv.script_questions|length }})
+      </button>
+      <button type="button" class="p1-ws-tab" role="tab" aria-selected="false" data-subtab-btn="findings">
+        Findings ({{ sv.findings|length }})
+      </button>
+    </div>
+
+    <div class="p3-interview-split">
+      <div data-subtab-panel="script">
+        <h4>Behavioral interview script</h4>
+        <p class="p1-field-sub">Focus on past behavior and real workarounds rather than hypothetical compliments.</p>
+        {% if sv.script_questions %}
+          <ol class="p3-script-list">
+            {% for q in sv.script_questions %}
+              <li>{{ q }}</li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          <p class="p3-empty-copy">No interview script questions written yet. Add numbered questions in the editor below.</p>
+        {% endif %}
+      </div>
+
+      <div data-subtab-panel="findings">
+        <h4>Recorded findings (anonymized)</h4>
+        {% if sv.findings %}
+          <ul class="p3-bullet-list">
+            {% for f in sv.findings %}
+              <li><strong>{{ f.section }}:</strong> {{ f.summary }}</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="p3-empty-panel p3-empty-interviews">
+            <span class="p3-empty-doc-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/>
+                <path d="M14 3v5h5M9 13h6M9 17h4"/>
+              </svg>
+            </span>
+            <strong>No interviews recorded yet.</strong>
+            <p>Add anonymized interview notes under a <code>## Findings</code> heading to capture real user themes without PII.</p>
+            <button
+              type="button"
+              class="btn btn-sm btn-primary"
+              data-p3-insert-snippet="## Findings (Anonymized)&#10;- **Interviewee #1 (e.g., Commuter student):** Past visit behavior, workaround, and friction observed."
+            >
+              + Add anonymized interview notes
+            </button>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+{% elif treatment == 'technology-stack' %}
+  <article class="p3-struct-card">
+    <div class="p3-struct-head">
+      <strong>Architecture Decisions</strong>
+      <span class="badge badge-mint">Scope: MVP</span>
+    </div>
+    {% if sv.stack_rows %}
+      <div class="p3-table-wrap">
+        <table class="p3-table">
+          <thead>
+            <tr><th>Layer</th><th>Choice</th><th>Rationale / Notes</th></tr>
+          </thead>
+          <tbody>
+            {% for row in sv.stack_rows %}
+              <tr>
+                <td><strong>{{ row.layer }}</strong></td>
+                <td>{{ row.choice }}</td>
+                <td>{{ row.reason }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="p3-empty-copy">Add layers (Backend, Frontend, Database, Hosting) in Markdown to populate architecture decisions.</p>
+    {% endif %}
+  </article>
+
+  <div class="p3-three-col" style="margin-top:1rem;">
+    <article class="p3-struct-card">
+      <div class="p3-struct-head"><strong>High-level flow (MVP)</strong></div>
+      <div class="p3-arch-diagram">
+        <div class="p3-arch-node"><span>Users</span><small>Browser / mobile</small></div>
+        <span class="p3-arch-arrow" aria-hidden="true">→</span>
+        <div class="p3-arch-node is-core"><strong>App Server</strong><small>{{ sv.backend_node }}</small><small>{{ sv.frontend_node }}</small></div>
+        <span class="p3-arch-arrow" aria-hidden="true">→</span>
+        <div class="p3-arch-node"><span>Data Store</span><small>{{ sv.database_node }}</small></div>
+      </div>
+    </article>
+
+    <article class="p3-struct-card">
+      <div class="p3-struct-head"><strong>Operational risks</strong></div>
+      <p class="p3-card-copy">Verify stale-data expiration, fallback limits, and input sanitization before pilot launch.</p>
+    </article>
+
+    <article class="p3-struct-card is-tinted">
+      <div class="p3-struct-head"><strong>Free-tier verification</strong></div>
+      <p class="p3-card-copy">Check row limits, sleep policies, and API rate quotas for your chosen free-tier hosts before onboarding users.</p>
+    </article>
+  </div>
+
+{% elif treatment == 'mvp-scope' %}
+  <div class="p3-three-col">
+    <article class="p3-struct-card">
+      <div class="p3-struct-head"><strong>Build now</strong><span class="badge badge-mint">Core MVP</span></div>
+      {% if sv.build_now %}
+        <ul class="p3-bullet-list">
+          {% for item in sv.build_now %}<li>☑ {{ item }}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <p class="p3-empty-copy">List must-have v1 features under <code>## Build Now</code>.</p>
+      {% endif %}
+    </article>
+
+    <article class="p3-struct-card">
+      <div class="p3-struct-head"><strong>Later</strong><span class="badge">Post-pilot</span></div>
+      {% if sv.later %}
+        <ul class="p3-bullet-list">
+          {% for item in sv.later %}<li>☐ {{ item }}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <p class="p3-empty-copy">Add deferred enhancements under <code>## Later</code> so v1 stays focused.</p>
+      {% endif %}
+    </article>
+
+    <article class="p3-struct-card">
+      <div class="p3-struct-head"><strong>Out of scope</strong><span class="badge">Excluded</span></div>
+      {% if sv.out_of_scope %}
+        <ul class="p3-bullet-list">
+          {% for item in sv.out_of_scope %}<li>− {{ item }}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <p class="p3-empty-copy">Explicitly exclude hardware sensors or heavy admin tools under <code>## Out of Scope</code>.</p>
+      {% endif %}
+    </article>
+  </div>
+
+  <div class="p3-diff-callout" style="margin-top:0.9rem;">
+    <span class="badge badge-mint">Pilot goal</span>
+    <p>{{ sv.pilot_goal }}</p>
+  </div>
+
+{% elif treatment == 'financial-planning' %}
+  <div class="p3-callout-strip is-mint">
+    <span class="badge badge-amber">Illustrative pilot budget</span>
+    <span>Estimated out-of-pocket costs from your assumptions—not verified financial projections. Unpaid founder time is excluded.</span>
+  </div>
+
+  <article class="p3-struct-card" data-p3-budget-calc>
+    <div class="p3-struct-head">
+      <strong>Pilot Cost Breakdown</strong>
+      <span class="badge">Parsed numeric sum: {{ sv.budget.computed_total }}</span>
+    </div>
+    {% if sv.budget.rows %}
+      <div class="p3-table-wrap">
+        <table class="p3-table">
+          <thead>
+            <tr><th>Item</th><th>Assumptions</th><th>Estimated Cost</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            {% for r in sv.budget.rows %}
+              <tr>
+                <td><strong>{{ r.item }}</strong></td>
+                <td>{{ r.assumption }}</td>
+                <td>{{ r.cost_display }}</td>
+                <td>{{ r.notes or '—' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="p3-empty-copy">Add cost rows (e.g. Infrastructure, Print/Outreach, Domain) in Markdown.</p>
+    {% endif %}
+
+    <div class="p3-budget-estimator">
+      <strong class="p3-calc-title">Quick assumption check (non-destructive scratchpad)</strong>
+      <div class="p3-equation-row">
+        <label class="p3-eq-box">
+          <small>Infra / mo ({{ sv.budget.currency }})</small>
+          <input type="number" min="0" step="10" value="0" class="input p3-eq-input" data-budget-infra>
+        </label>
+        <span class="p3-eq-op" aria-hidden="true">+</span>
+        <label class="p3-eq-box">
+          <small>One-time materials ({{ sv.budget.currency }})</small>
+          <input type="number" min="0" step="50" value="0" class="input p3-eq-input" data-budget-materials>
+        </label>
+        <span class="p3-eq-op" aria-hidden="true">×</span>
+        <label class="p3-eq-box">
+          <small>Pilot months</small>
+          <input type="number" min="1" max="12" step="1" value="2" class="input p3-eq-input" data-budget-months>
+        </label>
+        <span class="p3-eq-op" aria-hidden="true">=</span>
+        <div class="p3-eq-result" aria-live="polite">
+          <strong data-budget-total data-budget-currency="{{ sv.budget.currency }}">{{ sv.budget.currency }}0</strong>
+          <small>estimated pilot cash outlay</small>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <div class="p3-three-col" style="margin-top:1rem;">
+    <article class="p3-struct-card">
+      <div class="p3-struct-head"><strong>Confirmed revenue</strong></div>
+      <h4 class="p3-card-subhead">{{ sv.confirmed_revenue }}</h4>
+      <p class="p3-card-copy">Pre-validation baseline until users pay.</p>
+    </article>
+    <article class="p3-struct-card">
+      <div class="p3-struct-head"><strong>Funding hypothesis</strong></div>
+      <p class="p3-card-copy">{{ sv.funding_hypothesis }}</p>
+    </article>
+    <article class="p3-struct-card">
+      <div class="p3-struct-head"><strong>Open cost unknowns</strong></div>
+      <ul class="p3-bullet-list">
+        {% for u in sv.unknowns %}<li>{{ u }}</li>{% endfor %}
+      </ul>
+    </article>
+  </div>
+
+{% elif treatment == 'marketing-launch-plan' %}
+  <article class="p3-struct-card">
+    <div class="p3-struct-head">
+      <strong>Channel Experiments</strong>
+      <span class="badge">Pilot outreach</span>
+    </div>
+    {% if sv.channels %}
+      <div class="p3-table-wrap">
+        <table class="p3-table">
+          <thead>
+            <tr><th>Channel</th><th>Action</th><th>Metric / Assumption</th></tr>
+          </thead>
+          <tbody>
+            {% for c in sv.channels %}
+              <tr>
+                <td><strong>{{ c.channel }}</strong></td>
+                <td>{{ c.action }}</td>
+                <td>{{ c.metric }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="p3-empty-copy">Add channel rows or bullets (e.g. Campus booths, Department lists, In-app feedback) below.</p>
+    {% endif %}
+  </article>
+
+  <div class="p3-two-col-asymmetric" style="margin-top:1rem;">
+    <article class="p3-struct-card is-tinted">
+      <div class="p3-struct-head"><strong>Launch message</strong></div>
+      <blockquote class="p3-quote-msg">“{{ sv.launch_message }}”</blockquote>
+    </article>
+    <article class="p3-struct-card">
+      <div class="p3-struct-head"><strong>Pilot rollout discipline</strong></div>
+      <p class="p3-card-copy">Test one focused channel cohort for 2 weeks and measure repeat usage before scaling across campus.</p>
+    </article>
+  </div>
+
+{% elif treatment == 'execution-roadmap' %}
+  <article class="p3-struct-card">
+    <div class="p3-struct-head">
+      <strong>Milestone Roadmap</strong>
+      <span class="badge badge-mint">{{ sv.milestones|length }} milestone(s)</span>
+    </div>
+    {% if sv.milestones %}
+      <ol class="p3-roadmap-list">
+        {% for m in sv.milestones %}
+          <li class="p3-roadmap-item">
+            <span class="p3-roadmap-dot {{ 'is-done' if m.status == 'Done' else '' }}">{{ m.step }}</span>
+            <div class="p3-roadmap-body">
+              <div class="p3-roadmap-top">
+                <strong>{{ m.title }}</strong>
+                <span class="badge {{ 'badge-mint' if m.status == 'Done' else '' }}">{{ m.status }}</span>
+              </div>
+              {% if m.criteria %}
+                <ul class="p3-bullet-list">
+                  {% for c in m.criteria %}<li>{{ c }}</li>{% endfor %}
+                </ul>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="p3-empty-copy">Add milestone steps (`- [ ] ...` or numbered steps) in Markdown to display your execution timeline.</p>
+    {% endif %}
+  </article>
+
+{% elif treatment == 'startup-blueprint' %}
+  <div class="p3-blueprint-grid">
+    <div class="p3-blueprint-main">
+      <article class="p3-struct-card">
+        <div class="p3-exec-quote" id="bp-exec">
+          <strong>Executive Summary</strong>
+          <p>{{ sv.executive_summary }}</p>
+        </div>
+
+        <div class="p3-bp-strip">
+          <div><small>Validation</small><strong>{{ sv.validation_status }}</strong></div>
+          <div><small>Version</small><strong>v{{ displayed_version.version_number }}</strong></div>
+          <div><small>Outdated modules</small><strong>{{ sv.outdated_count }}</strong></div>
+          <div><small>Next action</small><strong>{{ workspace.next_action.title }}</strong></div>
+        </div>
+
+        <h4 id="bp-glance" style="margin:1.1rem 0 0.6rem;">The Plan at a Glance</h4>
+        <div class="p3-table-wrap">
+          <table class="p3-table">
+            <tbody>
+              {% for row in sv.plan_rows %}
+                <tr>
+                  <th scope="row" style="width:28%;">{{ row.label }}</th>
+                  <td>{{ row.value }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </div>
+
+    <aside class="p3-blueprint-rail">
+      <div class="p3-struct-card">
+        <strong>Blueprint Contents</strong>
+        <ol class="p3-toc-list">
+          <li><a href="#bp-exec">1. Executive Summary</a></li>
+          <li><a href="#bp-glance">2. The Plan at a Glance</a></li>
+          <li><a href="#p3-markdown-source">3. Full Markdown Document</a></li>
+        </ol>
+      </div>
+      <div class="p3-struct-card">
+        <strong>Project Snapshot</strong>
+        <dl class="p3-kv-table">
+          <div><dt>Project</dt><dd>{{ project.title }}</dd></div>
+          <div><dt>Status</dt><dd>{{ project.status|title }}</dd></div>
+          <div><dt>Validation</dt><dd>{{ sv.validation_status }}</dd></div>
+          <div><dt>Updated</dt><dd>{{ project.updated_at.strftime('%Y-%m-%d') }}</dd></div>
+        </dl>
+      </div>
+    </aside>
+  </div>
+
+{% elif treatment == 'chatbot' %}
+  <div class="alert" role="note" style="margin-bottom:0.9rem;">
+    <strong>Privacy &amp; anonymization advice:</strong> {{ workspace.active_state.anonymization_advice }}
+  </div>
+
+  <div class="p3-two-col-asymmetric">
+    <article class="p3-struct-card">
+      <div class="p3-struct-head">
+        <strong>Project Knowledge Memory</strong>
+        <span class="badge badge-mint">{{ sv.knowledge_chunks|length }} chunk(s)</span>
+      </div>
+      {% if sv.knowledge_chunks %}
+        <ul class="p3-assumption-list">
+          {% for chunk in sv.knowledge_chunks %}
+            <li>
+              <span class="badge {{ 'badge-amber' if chunk.is_untrusted else 'badge-mint' }}">
+                {{ 'Untrusted External' if chunk.is_untrusted else chunk.label }}
+              </span>
+              <span>{{ chunk.text }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="p3-empty-copy">No knowledge chunks stored yet. Convert a discovery chat or save project edits to enrich context.</p>
+      {% endif %}
+    </article>
+
+    <article class="p3-struct-card">
+      <div class="p3-struct-head"><strong>Linked Discovery Threads</strong></div>
+      {% if sv.thread_excerpts %}
+        {% for t in sv.thread_excerpts %}
+          <div class="p3-thread-excerpt">
+            <div class="p3-struct-head">
+              <strong>{{ t.title }}</strong>
+              <a href="/chat/{{ t.id }}" class="btn btn-sm">Open chat</a>
+            </div>
+            {% for m in t.messages %}
+              <p class="p1-field-sub"><strong>{{ m.role|title }}:</strong> {{ m.content }}</p>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="p3-empty-copy">No linked discovery thread yet. Start a discovery conversation anytime from the left sidebar.</p>
+      {% endif %}
+    </article>
+  </div>
+
+{% else %}
+  {# Custom text-only module #}
+  <article class="p3-struct-card">
+    <div class="p3-struct-head">
+      <strong>{{ active_module.title }} (Text-only Custom Module)</strong>
+      <span class="badge">Text-only</span>
+    </div>
+    {% if sv.parsed.section_order %}
+      <div class="p3-custom-sections">
+        {% for sec in sv.parsed.section_order %}
+          <div class="p3-custom-section-block">
+            <h4>{{ sec }}</h4>
+            <ul class="p3-bullet-list">
+              {% for line in sv.parsed.sections.get(sec, []) %}
+                <li>{{ line }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="p3-empty-copy">Edit Markdown below to refine this custom module.</p>
+    {% endif %}
+  </article>
+{% endif %}
+
+{% if sv.assumptions and treatment not in ('problem-target-customer', 'financial-planning', 'startup-idea') %}
+  <div class="p1-assumptions-bar" style="margin-top:1rem;">
+    <span class="p1-assumptions-label">Open assumptions detected:</span>
+    <div class="p1-assumption-pills">
+      {% for item in sv.assumptions[:4] %}
+        <span class="p1-assumption-pill">{{ item }}</span>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}

@@ -26,6 +26,7 @@ from app.security.tokens import generate_opaque_token, hash_token
 from app.services.email import (
     TransactionalEmail,
     TransactionalEmailCategory,
+    get_email_delivery_status,
     get_email_provider,
 )
 from fastapi import Request
@@ -154,7 +155,9 @@ async def register_user(
     full_name: str,
     email: str,
     password: str,
+    initial_theme: str = "dark",
     request: Request | None = None,
+    delivery_result_out: dict[str, Any] | None = None,
 ) -> tuple[User, str]:
     """Register a new email/password account with Argon2id and verification email."""
     normalized_email = email.strip().lower()
@@ -170,13 +173,14 @@ async def register_user(
     if existing.scalar_one_or_none() is not None:
         raise AuthError("An account with this email already exists.")
 
+    chosen_theme = initial_theme if initial_theme in {"light", "dark"} else "dark"
     user = User(
         email=normalized_email,
         full_name=clean_name,
         password_hash=hash_password(password),
         is_email_verified=False,
         has_seen_guide=False,
-        theme_preference="dark",
+        theme_preference=chosen_theme,
     )
     db.add(user)
     await db.flush()
@@ -188,7 +192,7 @@ async def register_user(
 
     verify_url = f"{settings.app_base_url.rstrip('/')}/auth/verify-email?token={verify_token}"
     provider = get_email_provider(settings)
-    await provider.send(
+    delivery = await provider.send(
         TransactionalEmail(
             to_email=user.email,
             category=TransactionalEmailCategory.EMAIL_VERIFICATION,
@@ -200,6 +204,22 @@ async def register_user(
             ),
         )
     )
+    if delivery_result_out is not None:
+        delivery_result_out.update(
+            {
+                "delivered": delivery.delivered,
+                "provider": delivery.provider,
+                "detail": delivery.detail,
+            }
+        )
+    if not delivery.delivered:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "Verification email not delivered [provider=%s detail=%s]",
+            delivery.provider,
+            delivery.detail,
+        )
     return user, raw_session
 
 
@@ -273,20 +293,43 @@ async def consume_email_verification(db: AsyncSession, raw_token: str) -> User:
     return user
 
 
-async def request_password_reset(db: AsyncSession, settings: Settings, email: str) -> None:
-    """Send password reset token if account exists (always silent on unknown emails)."""
+async def is_password_reset_token_valid(db: AsyncSession, raw_token: str) -> bool:
+    """Check whether a password-reset token exists, is unused, and has not expired."""
+    clean = raw_token.strip()
+    if not clean:
+        return False
+    token_hash = hash_token(clean)
+    result = await db.execute(
+        select(EmailToken).where(
+            EmailToken.token_hash == token_hash,
+            EmailToken.purpose == "reset_password",
+        )
+    )
+    record = result.scalar_one_or_none()
+    if record is None or record.used_at is not None:
+        return False
+    return _ensure_aware(record.expires_at) > _utcnow()
+
+
+async def request_password_reset(db: AsyncSession, settings: Settings, email: str) -> str:
+    """Send password reset token if account exists and report truthful provider/delivery status."""
+    delivery_status = get_email_delivery_status(settings)
+    is_console = delivery_status["provider"] == "console"
+    if not delivery_status["live_delivery"] and not is_console:
+        return "unavailable"
+
     normalized_email = email.strip().lower()
     result = await db.execute(select(User).where(User.email == normalized_email))
     user = result.scalar_one_or_none()
     if user is None:
-        return
+        return "console" if is_console else "sent"
 
     raw_token = await _issue_email_token(db, user, purpose="reset_password", ttl_hours=2)
     await db.commit()
 
     reset_url = f"{settings.app_base_url.rstrip('/')}/auth/reset-password?token={raw_token}"
     provider = get_email_provider(settings)
-    await provider.send(
+    delivery = await provider.send(
         TransactionalEmail(
             to_email=user.email,
             category=TransactionalEmailCategory.PASSWORD_RESET,
@@ -298,6 +341,16 @@ async def request_password_reset(db: AsyncSession, settings: Settings, email: st
             ),
         )
     )
+    if not delivery.delivered:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "Password reset email not delivered [provider=%s detail=%s]",
+            delivery.provider,
+            delivery.detail,
+        )
+        return "failed"
+    return "console" if delivery.provider == "console" else "sent"
 
 
 async def reset_password_with_token(db: AsyncSession, raw_token: str, new_password: str) -> User:
@@ -364,6 +417,7 @@ async def complete_google_oauth(
     code_verifier: str,
     expected_nonce: str,
     old_session_token: str | None = None,
+    initial_theme: str = "dark",
     request: Request | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> tuple[User, str]:
@@ -429,13 +483,14 @@ async def complete_google_oauth(
         u_res = await db.execute(select(User).where(User.email == email))
         user = u_res.scalar_one_or_none()
         if user is None:
+            chosen_theme = initial_theme if initial_theme in {"light", "dark"} else "dark"
             user = User(
                 email=email,
                 full_name=name,
                 password_hash=None,
                 is_email_verified=True,
                 has_seen_guide=False,
-                theme_preference="dark",
+                theme_preference=chosen_theme,
             )
             db.add(user)
             await db.flush()

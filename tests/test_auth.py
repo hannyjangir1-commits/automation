@@ -173,3 +173,203 @@ async def test_account_export_and_delete(client: AsyncClient, db_session: AsyncS
 
     res = await db_session.execute(select(User).where(User.email == "delete.me@uni.edu"))
     assert res.scalar_one_or_none() is None
+
+
+@pytest.mark.asyncio
+async def test_brevo_email_adapter_success_failure_timeout_and_env_isolation(
+    client: AsyncClient,
+) -> None:
+    from app.services.email import (
+        BrevoEmailProvider,
+        ConsoleEmailProvider,
+        TransactionalEmail,
+        get_email_provider,
+    )
+
+    # Console-only in development even when email_provider="brevo" and key set
+    dev_settings = Settings(
+        app_env="development",
+        email_provider="brevo",
+        brevo_api_key="xkeysib-dev-key-not-used",  # type: ignore[arg-type]
+        email_from="verified@venturelume.app",
+    )
+    assert isinstance(get_email_provider(dev_settings), ConsoleEmailProvider)
+
+    # Production without BREVO_API_KEY fails truthfully (never returns fake console success)
+    prod_missing_key = Settings(
+        app_env="production",
+        email_provider="brevo",
+        brevo_api_key="",  # type: ignore[arg-type]
+        email_from="verified@venturelume.app",
+    )
+    prod_provider = get_email_provider(prod_missing_key)
+    assert isinstance(prod_provider, BrevoEmailProvider)
+    fail_missing = await prod_provider.send(
+        TransactionalEmail(
+            to_email="student@uni.edu",
+            category=TransactionalEmailCategory.EMAIL_VERIFICATION,
+            subject="Verify",
+            text_body="Verify at https://venturelume.app/auth/verify-email?token=app-tok-123",
+        )
+    )
+    assert fail_missing.delivered is False
+    assert fail_missing.provider == "brevo"
+
+    # Mocked Brevo HTTPS success sends exact app-generated verification/reset text
+    captured_payload: dict[str, object] = {}
+
+    def _brevo_ok(request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == "https://api.brevo.com/v3/smtp/email"
+        assert request.headers.get("api-key") == "xkeysib-mocked-test-key"
+        captured_payload.update(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(201, json={"messageId": "<mock-msg-id>"})
+
+    prod_settings = Settings(
+        app_env="production",
+        email_provider="brevo",
+        brevo_api_key="xkeysib-mocked-test-key",  # type: ignore[arg-type]
+        email_from="verified@venturelume.app",
+    )
+    ok_provider = BrevoEmailProvider(prod_settings, transport=httpx.MockTransport(_brevo_ok))
+    app_link = "https://venturelume.app/auth/reset-password?token=app-owned-token-xyz"
+    ok_res = await ok_provider.send(
+        TransactionalEmail(
+            to_email="student@uni.edu",
+            category=TransactionalEmailCategory.PASSWORD_RESET,
+            subject="Reset your Venturelume password",
+            text_body=f"Reset link: {app_link}",
+        )
+    )
+    assert ok_res.delivered is True
+    assert ok_res.provider == "brevo"
+    assert app_link in str(captured_payload["textContent"])
+    assert captured_payload["sender"] == {"name": "Venturelume", "email": "verified@venturelume.app"}
+
+    # Mocked Brevo HTTP 500 error & TimeoutException report truthful failures
+    err_provider = BrevoEmailProvider(
+        prod_settings,
+        transport=httpx.MockTransport(lambda _r: httpx.Response(502, json={"message": "bad gateway"})),
+    )
+    err_res = await err_provider.send(
+        TransactionalEmail(
+            to_email="student@uni.edu",
+            category=TransactionalEmailCategory.PASSWORD_RESET,
+            subject="Reset",
+            text_body="Link",
+        )
+    )
+    assert err_res.delivered is False
+    assert "502" in err_res.detail
+
+    def _brevo_timeout(_r: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out")
+
+    to_provider = BrevoEmailProvider(prod_settings, transport=httpx.MockTransport(_brevo_timeout))
+    to_res = await to_provider.send(
+        TransactionalEmail(
+            to_email="student@uni.edu",
+            category=TransactionalEmailCategory.PASSWORD_RESET,
+            subject="Reset",
+            text_body="Link",
+        )
+    )
+    assert to_res.delivered is False
+    assert "timed out" in to_res.detail.lower()
+
+    # Generic anti-enumeration on /auth/forgot-password
+    fp_get = await client.get("/auth/forgot-password")
+    csrf = extract_csrf(fp_get.text)
+    fp_unknown = await client.post(
+        "/auth/forgot-password",
+        data={"csrf_token": csrf, "email": "unknown.person@uni.edu"},
+    )
+    assert fp_unknown.status_code == 200
+    assert "if an account matches" in fp_unknown.text.lower() or "check your inbox" in fp_unknown.text.lower()
+
+
+@pytest.mark.asyncio
+async def test_signup_preserves_guest_light_or_dark_theme(client: AsyncClient) -> None:
+    # 1. Fresh guest on light /auth/signup -> created account stays light on /guide and /chat
+    signup_get = await client.get("/auth/signup")
+    assert 'data-theme="light"' in signup_get.text
+    csrf1 = extract_csrf(signup_get.text)
+    after_signup = await client.post(
+        "/auth/signup",
+        data={
+            "csrf_token": csrf1,
+            "full_name": "Light Starter",
+            "email": "light.starter@uni.edu",
+            "password": "StrongPassword1!",
+        },
+        follow_redirects=True,
+    )
+    assert after_signup.status_code == 200
+    assert 'data-theme="light"' in after_signup.text
+    chat_light = await client.get("/chat", follow_redirects=True)
+    assert 'data-theme="light"' in chat_light.text
+
+    # Sign out and toggle dark before signing up a second user -> stays dark
+    await client.post("/auth/signout", data={"csrf_token": extract_csrf(chat_light.text)})
+    s2_get = await client.get("/auth/signup")
+    await client.post(
+        "/theme",
+        data={
+            "csrf_token": extract_csrf(s2_get.text),
+            "theme": "dark",
+            "next_url": "/auth/signup",
+        },
+    )
+    s2_dark = await client.get("/auth/signup")
+    assert 'data-theme="dark"' in s2_dark.text
+    after_dark = await client.post(
+        "/auth/signup",
+        data={
+            "csrf_token": extract_csrf(s2_dark.text),
+            "full_name": "Dark Starter",
+            "email": "dark.starter@uni.edu",
+            "password": "StrongPassword1!",
+        },
+        follow_redirects=True,
+    )
+    assert after_dark.status_code == 200
+    assert 'data-theme="dark"' in after_dark.text
+
+
+@pytest.mark.asyncio
+async def test_truthful_email_delivery_status_across_auth_and_profile(
+    client: AsyncClient,
+    test_settings: Settings,
+    db_session: AsyncSession,
+) -> None:
+    from app.services.auth import request_password_reset
+    from app.services.email import get_email_delivery_status
+
+    # Console mode reports local preview honestly on verify-notice?pending=1, forgot-password, and profile
+    pending_resp = await client.get("/auth/verify-email?pending=1")
+    assert pending_resp.status_code == 200
+    assert "local server outbox" in pending_resp.text.lower()
+    assert "rather than sent to an external" in pending_resp.text.lower()
+
+    fp_get = await client.get("/auth/forgot-password")
+    fp_post = await client.post(
+        "/auth/forgot-password",
+        data={"csrf_token": extract_csrf(fp_get.text), "email": "nobody@uni.edu"},
+    )
+    assert fp_post.status_code == 200
+    assert "local preview" in fp_post.text.lower()
+
+    await signup_and_login_client(client, email="truthful@uni.edu")
+    prof_resp = await client.get("/profile")
+    assert prof_resp.status_code == 200
+    assert "Email delivery:" in prof_resp.text
+    assert "Local preview mode" in prof_resp.text
+
+    # Production without live email provider truthfully reports unavailable without enumeration
+    prod_unavailable = Settings(
+        app_env="production",
+        email_provider="console",
+    )
+    status_info = get_email_delivery_status(prod_unavailable)
+    assert status_info["live_delivery"] is False
+    reset_state = await request_password_reset(db_session, prod_unavailable, "truthful@uni.edu")
+    assert reset_state == "unavailable"
