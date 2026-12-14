@@ -87,10 +87,10 @@ SAMPLE_SEED_CONTENTS: dict[str, str] = {
     ),
     "execution-roadmap": (
         "## Execution Roadmap\n\n"
-        "- [ ] **1. Validate Problem (Discovery):** Conduct 15 anonymized interviews with library regulars and obtain one library coordinator's permission. | Owner: Founder | Target: Week 1 | Priority: High | Depends on: None\n"
-        "- [ ] **2. Prepare Single-Library Pilot Spec (Build):** Finalize zone map, QR table card print layout, and 30-minute staleness expiry logic. | Owner: Founder | Target: Week 2 | Priority: High | Depends on: 1. Validate Problem\n"
-        "- [ ] **3. Run 2-Week QR Library Trial (Pilot):** Deploy table QR cards at one campus library and monitor report freshness and repeat usage. | Owner: Founder | Target: Weeks 3–4 | Priority: Medium | Depends on: 2. Prepare Single-Library Pilot Spec\n"
-        "- [ ] **4. Evidence Go / Revise Gate (Decision):** Review interview notes and pilot freshness against success criteria before expanding to a second branch. | Owner: Founder | Target: Week 4 | Priority: High | Depends on: 3. Run 2-Week QR Library Trial"
+        "- [ ] **1. Validate Problem (Discovery):** Conduct 15 anonymized interviews with library regulars and obtain one library coordinator's permission. | Owner: Founder | Target: Week 1 | Priority: High | Depends on: None | Branches: Interview 15 Students, Library Staff Approval\n"
+        "- [ ] **2. Prepare Single-Library Pilot Spec (Build):** Finalize zone map, QR table card print layout, and 30-minute staleness expiry logic. | Owner: Founder | Target: Week 2 | Priority: High | Depends on: 1. Validate Problem | Branches: QR Check-in API, Quiet & Power Filters\n"
+        "- [ ] **3. Run 2-Week QR Library Trial (Pilot):** Deploy table QR cards at one campus library and monitor report freshness and repeat usage. | Owner: Founder | Target: Weeks 3–4 | Priority: Medium | Depends on: 2. Prepare Single-Library Pilot Spec | Branches: Print 40 Table Cards, Track Repeat Check-ins\n"
+        "- [ ] **4. Evidence Go / Revise Gate (Decision):** Review interview notes and pilot freshness against success criteria before expanding to a second branch. | Owner: Founder | Target: Week 4 | Priority: High | Depends on: 3. Run 2-Week QR Library Trial | Branches: Freshness Audit, Campus Expansion Decision"
     ),
     "launch-plan": (
         "## Launch Plan\n\n"

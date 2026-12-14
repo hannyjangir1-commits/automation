@@ -63,6 +63,9 @@
         </span>
         <span class="mono" style="font-size:0.74rem;color:var(--text-muted);">{{ oob_count }}/4 brief fields</span>
       </div>
+      <div class="p2-progress-track" style="margin-top:0.55rem;" aria-hidden="true">
+        <span class="p2-progress-fill" style="width:{{ (oob_count * 25) }}%;background:var(--accent);"></span>
+      </div>
       <h2>{{ recommendation.title }}</h2>
       <p>{{ recommendation.reason }}</p>
       <p style="margin-top:0.35rem;font-size:0.76rem;color:var(--text-muted);">

@@ -1,23 +1,19 @@
+{% from "partials/_icons.html" import icon %}
 {% set sv = workspace.structured_view %}
 {% set treatment = sv.treatment %}
+{% set is_editable_latest = (displayed_version is defined and latest_version_num is defined and displayed_version.version_number == latest_version_num) %}
 
 {% if treatment == 'idea-customer' %}
-  <div class="p3-project-banner">
-    <div class="p3-banner-id">
-      <span class="p1-project-badge-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
-          <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3Z"/>
-        </svg>
-      </span>
-      <div>
-        <h3>{{ project.title }}</h3>
-        <p>{{ project.one_liner or 'Add a one-line description in Edit mode.' }}</p>
-      </div>
+  <article class="p3-concept-hero">
+    <div class="p3-struct-head">
+      <span class="badge badge-mint">01 Discover · Concept &amp; Core Problem</span>
+      {% if sv.primary_thread_id %}
+        <a href="/chat/{{ sv.primary_thread_id }}" class="btn btn-sm">Open discovery thread</a>
+      {% endif %}
     </div>
-    <div class="p3-banner-meta">
-      <span class="badge badge-mint">01 Discover</span>
-    </div>
-  </div>
+    <h3>{{ project.title }}</h3>
+    <p class="p3-card-copy" style="margin:0;">{{ project.one_liner or 'Add a concise concept and core problem statement in Edit mode.' }}</p>
+  </article>
 
   <div class="p3-two-col-asymmetric">
     <article class="p3-struct-card">
@@ -39,8 +35,8 @@
 
     <article class="p3-struct-card is-tinted">
       <div class="p3-struct-head">
-        <strong>Top Assumptions to Test</strong>
-        <span class="badge badge-warn">Assumptions</span>
+        <strong>Top Untested Assumptions</strong>
+        <span class="badge badge-warn">Needs validation</span>
       </div>
       {% if sv.still_unanswered %}
         <ul class="p3-bullet-list">
@@ -65,9 +61,6 @@
     <article class="p3-struct-card" style="margin-top:0.9rem;">
       <div class="p3-struct-head">
         <strong>Core Concept Notes</strong>
-        {% if sv.primary_thread_id %}
-          <a href="/chat/{{ sv.primary_thread_id }}" class="btn btn-sm">Open original conversation</a>
-        {% endif %}
       </div>
       <ul class="p3-bullet-list">
         {% for item in sv.what_you_told_us %}<li>{{ item }}</li>{% endfor %}
@@ -78,16 +71,19 @@
 {% elif treatment == 'market-competitors' %}
   <div class="p3-three-col">
     <article class="p3-struct-card">
-      <div class="p3-struct-head"><strong>TAM</strong><span class="badge badge-warn">Assumption</span></div>
+      <div class="p3-struct-head"><strong>TAM</strong><span class="badge badge-warn">Illustrative assumption</span></div>
       <p class="p3-card-copy">{{ sv.tam_text }}</p>
+      <div class="p3-kpi-bar" aria-hidden="true"><span style="width:90%;"></span></div>
     </article>
     <article class="p3-struct-card">
-      <div class="p3-struct-head"><strong>SAM</strong><span class="badge badge-warn">Assumption</span></div>
+      <div class="p3-struct-head"><strong>SAM</strong><span class="badge badge-warn">Illustrative assumption</span></div>
       <p class="p3-card-copy">{{ sv.sam_text }}</p>
+      <div class="p3-kpi-bar" aria-hidden="true"><span style="width:58%;"></span></div>
     </article>
     <article class="p3-struct-card is-tinted">
-      <div class="p3-struct-head"><strong>SOM (Pilot Target)</strong><span class="badge badge-mint">Focus</span></div>
+      <div class="p3-struct-head"><strong>SOM (Pilot Target)</strong><span class="badge badge-mint">Pilot Focus</span></div>
       <p class="p3-card-copy">{{ sv.som_text }}</p>
+      <div class="p3-kpi-bar" aria-hidden="true"><span style="width:30%;"></span></div>
     </article>
   </div>
 
@@ -116,16 +112,52 @@
 
   <article class="p3-struct-card" style="margin-top:0.9rem;">
     <div class="p3-struct-head">
-      <strong>Competitor Comparison Matrix</strong>
-      <span class="badge">Direct &amp; workaround alternatives</span>
+      <div>
+        <strong>Competitor Comparison Matrix</strong>
+        <span class="badge" style="margin-left:0.35rem;">Direct &amp; workaround alternatives</span>
+      </div>
+      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+        {% if sv.competitor_rows %}
+          <button type="button" class="btn btn-sm" data-p3-export-csv data-csv-filename="{{ project.title|lower|replace(' ', '-') }}-competitors.csv">
+            {{ icon('download', 13) }} Export CSV
+          </button>
+        {% endif %}
+        {% if is_editable_latest %}
+          <button type="button" class="btn btn-sm btn-primary" data-p3-toggle-box="p3-add-competitor-box">
+            {{ icon('plus', 13) }} Add Competitor
+          </button>
+        {% endif %}
+      </div>
     </div>
+
+    {% if is_editable_latest %}
+      <form id="p3-add-competitor-box" class="p3-inline-add-box" data-p3-add-competitor-form data-is-col-matrix="{{ 'true' if sv.is_column_matrix else 'false' }}" hidden>
+        <div class="grid-2" style="gap:0.55rem;">
+          <div>
+            <label class="form-label" for="p3-comp-name" style="font-size:0.78rem;">Alternative / Competitor Name</label>
+            <input id="p3-comp-name" type="text" class="input" required maxlength="60" placeholder="e.g., Library Bulletin Board">
+          </div>
+          <div>
+            <label class="form-label" for="p3-comp-notes" style="font-size:0.78rem;">Summary comparison / primary tradeoff</label>
+            <input id="p3-comp-notes" type="text" class="input" required maxlength="140" placeholder="e.g., Manual sign-in sheet at entrance only">
+          </div>
+        </div>
+        <div style="display:flex;gap:0.45rem;margin-top:0.55rem;">
+          <button type="submit" class="btn btn-sm btn-primary">Save to Matrix</button>
+          <button type="button" class="btn btn-sm" data-p3-toggle-box="p3-add-competitor-box">Cancel</button>
+        </div>
+      </form>
+    {% endif %}
+
     {% if sv.competitor_rows %}
       <div class="p3-table-wrap">
-        <table class="p3-table">
+        <table class="p3-table" id="p3-competitor-table">
           <thead>
             <tr>
               {% if sv.comp_headers %}
-                {% for h in sv.comp_headers %}<th>{{ h }}</th>{% endfor %}
+                {% for h in sv.comp_headers %}
+                  <th class="{{ 'is-featured-col' if loop.index0 == sv.featured_col_idx else '' }}">{{ h }}</th>
+                {% endfor %}
               {% else %}
                 <th>Alternative</th><th>Details</th>
               {% endif %}
@@ -136,7 +168,9 @@
               <tr class="{{ 'is-highlighted-row' if row.is_proposal else '' }}">
                 <td><strong>{{ row.name }}</strong></td>
                 {% if sv.comp_headers %}
-                  {% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}
+                  {% for cell in row.cells %}
+                    <td class="{{ 'is-featured-col' if loop.index == sv.featured_col_idx else '' }}">{{ cell }}</td>
+                  {% endfor %}
                 {% else %}
                   <td>{{ row.gap }}</td>
                 {% endif %}
@@ -146,7 +180,7 @@
         </table>
       </div>
     {% else %}
-      <p class="p3-empty-copy">Add a Markdown table comparing alternatives in Edit mode to populate this matrix.</p>
+      <p class="p3-empty-copy">Add a competitor above or write a Markdown table in Edit mode to populate this matrix.</p>
     {% endif %}
   </article>
 
@@ -156,16 +190,22 @@
   </div>
 
 {% elif treatment in ('business-model', 'business-model-canvas') %}
-  <div class="p3-callout-strip">
-    <span class="badge badge-mint">Three-Zone Value Flow Board</span>
-    <span>Feasibility, core value proposition, desirability, and economics parsed from your Markdown source.</span>
+  <div class="p3-health-strip">
+    <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+      <span class="badge badge-mint">{{ sv.populated_count|default(0) }}/9 Blocks Drafted ({{ sv.health_pct|default(0) }}%)</span>
+      <span class="badge">Est. Pilot Cost: {{ sv.est_pilot_cost|default('Free-tier target') }}</span>
+      <span class="badge badge-warn">Riskiest Block: {{ sv.riskiest_block|default('Revenue Streams') }}</span>
+    </div>
+    <div style="display:flex;gap:0.4rem;">
+      <button type="button" class="btn btn-sm" data-p3-print-view>Print / Save PDF</button>
+    </div>
   </div>
 
   <div class="p3-bm-flow-grid">
     <section class="p3-bm-zone" aria-label="How We Build — Feasibility">
       <div class="p3-bm-zone-head">
-        <strong>How We Build (Feasibility)</strong>
-        <span class="badge">Ops</span>
+        <strong>HOW WE BUILD</strong>
+        <span class="badge">Feasibility</span>
       </div>
       {% for label in ('Key Partners', 'Key Activities', 'Key Resources') %}
         <article class="p3-bmc-cell">
@@ -180,10 +220,12 @@
       {% endfor %}
     </section>
 
+    <div class="p3-bm-connector" aria-hidden="true">→</div>
+
     <section class="p3-bm-zone is-core-engine" aria-label="Core Value Engine">
       <div class="p3-bm-zone-head">
-        <strong>Core Value Engine</strong>
-        <span class="badge badge-mint">Central Value</span>
+        <strong>CORE VALUE ENGINE</strong>
+        <span class="badge badge-mint">Central Node</span>
       </div>
       <article class="p3-bmc-cell is-tinted">
         <h4>Value Propositions</h4>
@@ -202,10 +244,12 @@
       {% endif %}
     </section>
 
+    <div class="p3-bm-connector" aria-hidden="true">→</div>
+
     <section class="p3-bm-zone" aria-label="Who We Serve — Desirability">
       <div class="p3-bm-zone-head">
-        <strong>Who We Serve (Desirability)</strong>
-        <span class="badge">Market</span>
+        <strong>WHO WE SERVE</strong>
+        <span class="badge">Desirability</span>
       </div>
       {% for label in ('Customer Relationships', 'Channels', 'Customer Segments') %}
         <article class="p3-bmc-cell">
@@ -221,25 +265,36 @@
     </section>
   </div>
 
-  <div class="p3-two-col-asymmetric" style="margin-top:0.85rem;">
-    <article class="p3-bmc-cell p3-bmc-costs">
-      <h4>Cost Structure</h4>
-      {% set cost_entries = sv.canvas_blocks.get('Cost Structure', []) %}
-      {% if cost_entries %}
-        <ul class="p3-bullet-list">{% for item in cost_entries %}<li>{{ item }}</li>{% endfor %}</ul>
-      {% else %}
-        <p class="p3-empty-copy">Target free-tier hosting where possible; list expected pilot costs in Markdown.</p>
-      {% endif %}
-    </article>
-    <article class="p3-bmc-cell p3-bmc-revenue">
-      <h4>Revenue Hypothesis</h4>
-      {% set rev_entries = sv.canvas_blocks.get('Revenue Streams', []) %}
-      {% if rev_entries %}
-        <ul class="p3-bullet-list">{% for item in rev_entries %}<li>{{ item }}</li>{% endfor %}</ul>
-      {% else %}
-        <p class="p3-empty-copy">Document pricing or institutional pilot hypothesis in Markdown.</p>
-      {% endif %}
-    </article>
+  <div class="p3-econ-card">
+    <div class="p3-struct-head">
+      <strong>Economics Engine (Illustrative Pilot Assumptions)</strong>
+      <span class="badge">Cost &amp; Revenue Hypotheses</span>
+    </div>
+    <div class="p3-econ-bar" aria-hidden="true">
+      <div class="p3-econ-seg-a" style="width:65%;" title="Hosting & Backend (Free tier target)"></div>
+      <div class="p3-econ-seg-b" style="width:20%;" title="QR Desk Print Materials"></div>
+      <div class="p3-econ-seg-c" style="width:15%;" title="Reserve / Buffer"></div>
+    </div>
+    <div class="p3-two-col-asymmetric" style="margin-top:0.65rem;">
+      <article class="p3-bmc-cell p3-bmc-costs">
+        <h4>Cost Structure</h4>
+        {% set cost_entries = sv.canvas_blocks.get('Cost Structure', []) %}
+        {% if cost_entries %}
+          <ul class="p3-bullet-list">{% for item in cost_entries %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% else %}
+          <p class="p3-empty-copy">Target free-tier hosting where possible; list expected pilot costs in Markdown.</p>
+        {% endif %}
+      </article>
+      <article class="p3-bmc-cell p3-bmc-revenue">
+        <h4>Revenue Hypothesis</h4>
+        {% set rev_entries = sv.canvas_blocks.get('Revenue Streams', []) %}
+        {% if rev_entries %}
+          <ul class="p3-bullet-list">{% for item in rev_entries %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% else %}
+          <p class="p3-empty-copy">Document pricing or institutional pilot hypothesis in Markdown.</p>
+        {% endif %}
+      </article>
+    </div>
   </div>
 
 {% elif treatment == 'validation-interviews' %}
@@ -248,8 +303,9 @@
       <article class="p3-struct-card">
         <div class="p3-struct-head">
           <strong>{{ ex.id }} · Experiment</strong>
-          <span class="badge">{{ ex.result }}</span>
+          <span class="badge {{ 'badge-mint' if 'pass' in ex.result|lower else '' }}">{{ ex.result }}</span>
         </div>
+        <div class="p3-exp-metric">{{ ex.id }}</div>
         <h4 class="p3-card-subhead">{{ ex.hypothesis }}</h4>
         <p class="p3-card-copy"><strong>Method:</strong> {{ ex.method }}</p>
         <p class="p1-field-sub"><strong>Pass rule:</strong> {{ ex.criterion }}</p>
@@ -284,26 +340,46 @@
 
     <article class="p3-struct-card">
       <div class="p3-struct-head">
-        <strong>Anonymized Findings</strong>
-        <span class="badge {{ 'badge-mint' if sv.findings else '' }}">{{ sv.findings|length }} logged</span>
+        <div>
+          <strong>Anonymized Findings</strong>
+          <span class="badge {{ 'badge-mint' if sv.findings else '' }}" style="margin-left:0.35rem;">{{ sv.findings|length }} logged</span>
+        </div>
+        {% if is_editable_latest %}
+          <button type="button" class="btn btn-sm btn-primary" data-p3-toggle-box="p3-log-interview-box">
+            {{ icon('plus', 13) }} Log Interview
+          </button>
+        {% endif %}
       </div>
+
+      {% if is_editable_latest %}
+        <form id="p3-log-interview-box" class="p3-inline-add-box" data-p3-log-interview-form hidden>
+          <div style="display:grid;gap:0.5rem;">
+            <div>
+              <label class="form-label" for="p3-int-label" style="font-size:0.78rem;">Anonymized Participant Label (never use real names or emails)</label>
+              <input id="p3-int-label" type="text" class="input" required maxlength="60" placeholder="e.g., Student #1 (Commuter)">
+            </div>
+            <div>
+              <label class="form-label" for="p3-int-summary" style="font-size:0.78rem;">Observed Past Behavior &amp; Workaround</label>
+              <textarea id="p3-int-summary" class="textarea" rows="2" required maxlength="300" placeholder="Describe what they actually did on their last visit and what workaround failed..."></textarea>
+            </div>
+          </div>
+          <div style="display:flex;gap:0.45rem;margin-top:0.55rem;">
+            <button type="submit" class="btn btn-sm btn-primary">Save Anonymized Note</button>
+            <button type="button" class="btn btn-sm" data-p3-toggle-box="p3-log-interview-box">Cancel</button>
+          </div>
+        </form>
+      {% endif %}
+
       {% if sv.findings %}
-        <ul class="p3-bullet-list">
+        <ul class="p3-bullet-list" style="margin-top:0.65rem;">
           {% for f in sv.findings %}
             <li><strong>{{ f.section }}:</strong> {{ f.summary }}</li>
           {% endfor %}
         </ul>
       {% else %}
-        <div class="p3-empty-panel p3-empty-interviews">
+        <div class="p3-empty-panel p3-empty-interviews" style="margin-top:0.6rem;">
           <strong>No interviews recorded yet.</strong>
-          <p>Log anonymized notes under a <code>## Findings</code> heading to capture observed user workarounds without PII.</p>
-          <button
-            type="button"
-            class="btn btn-sm btn-primary"
-            data-p3-insert-snippet="## Findings (Anonymized)&#10;- **Student #1 (e.g., Commuter undergrad):** Past visit behavior, workaround, and friction observed."
-          >
-            + Add anonymized interview notes
-          </button>
+          <p>Use <strong>Log Interview</strong> above to capture anonymized user behavior and failed workarounds without PII.</p>
         </div>
       {% endif %}
     </article>
@@ -322,28 +398,45 @@
 
     <div data-mvp-tab-panel="scope">
       <div class="p3-three-col">
-        <article class="p3-struct-card">
-          <div class="p3-struct-head"><strong>Build Now</strong><span class="badge badge-mint">{{ sv.build_now|length }} item(s)</span></div>
+        <article class="p3-kanban-col is-now-col">
+          <div class="p3-struct-head"><strong>Build Now · Pilot v1</strong><span class="badge badge-mint">{{ sv.build_now|length }}</span></div>
           {% if sv.build_now %}
-            <ul class="p3-bullet-list">{% for item in sv.build_now %}<li>☑ {{ item }}</li>{% endfor %}</ul>
+            <div class="p3-kanban-cards">
+              {% for item in sv.build_now %}
+                <div class="p3-kanban-item">
+                  <div style="display:flex;align-items:flex-start;gap:0.4rem;">
+                    <span style="color:var(--accent-text);flex-shrink:0;">{{ icon('check', 14) }}</span>
+                    <span>{{ item }}</span>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
           {% else %}
             <p class="p3-empty-copy">List core v1 pilot features under <code>### Build Now</code>.</p>
           {% endif %}
         </article>
 
-        <article class="p3-struct-card">
-          <div class="p3-struct-head"><strong>Later</strong><span class="badge">{{ sv.later|length }} item(s)</span></div>
+        <article class="p3-kanban-col">
+          <div class="p3-struct-head"><strong>Later · v2</strong><span class="badge">{{ sv.later|length }}</span></div>
           {% if sv.later %}
-            <ul class="p3-bullet-list">{% for item in sv.later %}<li>☐ {{ item }}</li>{% endfor %}</ul>
+            <div class="p3-kanban-cards">
+              {% for item in sv.later %}
+                <div class="p3-kanban-item">{{ item }}</div>
+              {% endfor %}
+            </div>
           {% else %}
             <p class="p3-empty-copy">Defer nice-to-have additions under <code>### Later</code>.</p>
           {% endif %}
         </article>
 
-        <article class="p3-struct-card">
-          <div class="p3-struct-head"><strong>Out of Scope</strong><span class="badge">{{ sv.out_of_scope|length }} item(s)</span></div>
+        <article class="p3-kanban-col">
+          <div class="p3-struct-head"><strong>Out of Scope</strong><span class="badge">{{ sv.out_of_scope|length }}</span></div>
           {% if sv.out_of_scope %}
-            <ul class="p3-bullet-list">{% for item in sv.out_of_scope %}<li>− {{ item }}</li>{% endfor %}</ul>
+            <div class="p3-kanban-cards">
+              {% for item in sv.out_of_scope %}
+                <div class="p3-kanban-item">{{ item }}</div>
+              {% endfor %}
+            </div>
           {% else %}
             <p class="p3-empty-copy">Exclude hardware sensors or extra complexity under <code>### Out of Scope</code>.</p>
           {% endif %}
@@ -386,10 +479,21 @@
           {% endif %}
         </article>
 
-        <article class="p3-struct-card is-tinted">
-          <div class="p3-struct-head"><strong>Pilot Goal &amp; Guardrails</strong></div>
+        <article class="p3-struct-card is-tinted" data-p3-budget-calc>
+          <div class="p3-struct-head"><strong>Pilot Cost Estimator</strong></div>
           <p class="p3-card-copy">{{ sv.pilot_goal }}</p>
-          <p class="p1-field-sub" style="margin-top:0.6rem;">Verify free-tier limits, stale-report expiry, and input sanitization before onboarding users.</p>
+          <div style="display:grid;gap:0.45rem;margin-top:0.55rem;">
+            <label style="font-size:0.78rem;">Hosting/mo ($)
+              <input type="number" min="0" value="0" class="input" data-budget-infra>
+            </label>
+            <label style="font-size:0.78rem;">Print materials ($)
+              <input type="number" min="0" value="5" class="input" data-budget-materials>
+            </label>
+            <label style="font-size:0.78rem;">Months
+              <input type="number" min="1" value="1" class="input" data-budget-months>
+            </label>
+            <div style="font-size:0.85rem;">Estimated pilot spend: <strong data-budget-total data-budget-currency="$">$5</strong></div>
+          </div>
         </article>
       </div>
     </div>
@@ -406,37 +510,62 @@
           Timeline View
         </button>
       </div>
-      <span class="badge badge-mint">{{ sv.milestones|length }} milestone(s)</span>
+      <div style="display:flex;align-items:center;gap:0.55rem;">
+        <div class="p3-rm-zoom-bar" role="group" aria-label="Graph zoom controls">
+          <button type="button" class="btn btn-sm" data-rm-zoom="out" aria-label="Zoom out">−</button>
+          <span class="mono" data-rm-zoom-label style="font-size:0.75rem;padding:0 0.25rem;">100%</span>
+          <button type="button" class="btn btn-sm" data-rm-zoom="in" aria-label="Zoom in">+</button>
+          <button type="button" class="btn btn-sm" data-rm-zoom="fit">Fit</button>
+        </div>
+        <span class="badge badge-mint">{{ sv.milestones|length }} milestone(s)</span>
+      </div>
     </div>
 
     {% if sv.milestones %}
       <div class="p3-roadmap-graph-layout" data-roadmap-panel="graph">
-        <ol class="p3-roadmap-graph" aria-label="Milestone dependency graph">
-          {% for m in sv.milestones %}
-            <li>
-              <button
-                type="button"
-                class="p3-graph-node {{ 'is-selected' if loop.first else '' }}"
-                data-roadmap-node
-                data-node-step="{{ m.step }}"
-                data-node-title="{{ m.title }}"
-                data-node-summary="{{ m.summary }}"
-                data-node-status="{{ m.status }}"
-                data-node-owner="{{ m.owner }}"
-                data-node-target="{{ m.target }}"
-                data-node-priority="{{ m.priority }}"
-                data-node-depends="{{ m.depends_on }}"
-                aria-pressed="{{ 'true' if loop.first else 'false' }}"
-              >
-                <span class="p3-roadmap-dot {{ 'is-done' if m.status == 'Completed' else '' }}">{{ m.step }}</span>
-                <span class="p3-graph-node-body">
-                  <strong>{{ m.title }}</strong>
-                  <small>{{ m.target }} · {{ m.status }}</small>
-                </span>
-              </button>
-            </li>
-          {% endfor %}
-        </ol>
+        <div class="vl-dot-grid p3-rm-canvas-wrap">
+          <div class="p3-rm-stage-flow" data-roadmap-zoom-stage>
+            {% for m in sv.milestones %}
+              {% if not loop.first %}
+                <div class="p3-rm-spine" aria-hidden="true"></div>
+              {% endif %}
+              <div class="p3-rm-tier">
+                <div class="p3-rm-branch-left">
+                  {% if m.branches and m.branches|length > 0 %}
+                    <span class="p3-rm-subnode">{{ m.branches[0] }}</span>
+                  {% endif %}
+                </div>
+                <button
+                  type="button"
+                  class="p3-graph-node {{ 'is-selected' if loop.first else '' }}"
+                  data-roadmap-node
+                  data-node-index="{{ loop.index0 }}"
+                  data-node-step="{{ m.step }}"
+                  data-node-title="{{ m.title }}"
+                  data-node-summary="{{ m.summary }}"
+                  data-node-status="{{ m.status }}"
+                  data-node-owner="{{ m.owner }}"
+                  data-node-target="{{ m.target }}"
+                  data-node-priority="{{ m.priority }}"
+                  data-node-depends="{{ m.depends_on }}"
+                  data-node-done="{{ 'true' if m.done else 'false' }}"
+                  aria-pressed="{{ 'true' if loop.first else 'false' }}"
+                >
+                  <span class="p3-roadmap-dot {{ 'is-done' if m.status == 'Completed' else '' }}">{{ m.step }}</span>
+                  <span class="p3-graph-node-body">
+                    <strong>{{ m.title }}</strong>
+                    <small>{{ m.target }} · {{ m.status }}</small>
+                  </span>
+                </button>
+                <div class="p3-rm-branch-right">
+                  {% if m.branches and m.branches|length > 1 %}
+                    <span class="p3-rm-subnode">{{ m.branches[1] }}</span>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
 
         {% set first_m = sv.milestones[0] %}
         <aside class="p3-struct-card p3-node-inspector" data-roadmap-inspector aria-live="polite">
@@ -451,6 +580,34 @@
             <div><dt>Depends on</dt><dd data-inspector-depends>{{ first_m.depends_on }}</dd></div>
           </dl>
           <p class="p3-card-copy" style="margin-top:0.7rem;" data-inspector-summary>{{ first_m.summary }}</p>
+
+          {% if is_editable_latest %}
+            <form class="p3-inline-add-box" data-p3-save-milestone-form>
+              <input type="hidden" name="node_index" value="0" data-inspector-index-input>
+              <div style="display:grid;gap:0.45rem;">
+                <label style="font-size:0.76rem;font-weight:600;">Target window
+                  <input type="text" class="input" data-inspector-target-input value="{{ first_m.target }}" maxlength="40">
+                </label>
+                <div class="grid-2" style="gap:0.45rem;">
+                  <label style="font-size:0.76rem;font-weight:600;">Status
+                    <select class="select" data-inspector-status-input>
+                      <option value="Planned" {% if first_m.status == 'Planned' %}selected{% endif %}>Planned</option>
+                      <option value="In Progress" {% if first_m.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+                      <option value="Completed" {% if first_m.status == 'Completed' %}selected{% endif %}>Completed</option>
+                    </select>
+                  </label>
+                  <label style="font-size:0.76rem;font-weight:600;">Priority
+                    <select class="select" data-inspector-priority-input>
+                      <option value="High" {% if first_m.priority == 'High' %}selected{% endif %}>High</option>
+                      <option value="Medium" {% if first_m.priority == 'Medium' %}selected{% endif %}>Medium</option>
+                      <option value="Low" {% if first_m.priority == 'Low' %}selected{% endif %}>Low</option>
+                    </select>
+                  </label>
+                </div>
+                <button type="submit" class="btn btn-sm btn-primary">Save Milestone</button>
+              </div>
+            </form>
+          {% endif %}
         </aside>
       </div>
 
@@ -476,9 +633,12 @@
   </div>
 
 {% elif treatment in ('launch-plan', 'marketing-launch-plan') %}
-  <div class="p3-three-col">
+  <div class="p3-phase-stepper">
     {% for ph in sv.phases %}
-      <article class="p3-struct-card {{ 'is-tinted' if loop.first else '' }}">
+      {% if not loop.first %}
+        <div class="p3-bm-connector" aria-hidden="true">{{ icon('chevron', 16) }}</div>
+      {% endif %}
+      <article class="p3-phase-card {{ 'is-active-phase' if loop.first else '' }}">
         <div class="p3-struct-head">
           <strong>{{ ph.title }}</strong>
           <span class="badge {{ 'badge-mint' if loop.first else '' }}">{{ ph.status }}</span>
@@ -486,19 +646,41 @@
         <p class="p3-card-copy">{{ ph.summary }}</p>
       </article>
     {% else %}
-      <article class="p3-struct-card" style="grid-column:span 3;">
+      <article class="p3-struct-card" style="grid-column:span 5;">
         <div class="p3-struct-head"><strong>Three-Phase Launch Plan</strong></div>
         <p class="p3-empty-copy">Add <code>### Phase 1</code>, <code>### Phase 2</code>, and <code>### Phase 3</code> sections in Edit mode.</p>
       </article>
     {% endfor %}
   </div>
 
-  <div class="p3-two-col-asymmetric" style="margin-top:0.9rem;">
+  <div class="p3-two-col-asymmetric">
     <article class="p3-struct-card">
       <div class="p3-struct-head">
-        <strong>Acquisition Channels</strong>
-        <span class="badge">{{ sv.channels|length }} channel(s)</span>
+        <div>
+          <strong>Acquisition Channels</strong>
+          <span class="badge" style="margin-left:0.35rem;">{{ sv.channels|length }} channel(s)</span>
+        </div>
+        {% if is_editable_latest %}
+          <button type="button" class="btn btn-sm" data-p3-toggle-box="p3-add-channel-box">
+            {{ icon('plus', 13) }} Add Channel
+          </button>
+        {% endif %}
       </div>
+
+      {% if is_editable_latest %}
+        <form id="p3-add-channel-box" class="p3-inline-add-box" data-p3-add-channel-form hidden>
+          <div style="display:grid;gap:0.45rem;">
+            <input type="text" class="input" data-ch-name required maxlength="60" placeholder="Channel (e.g., Campus Discord study server)">
+            <input type="text" class="input" data-ch-action required maxlength="120" placeholder="Concrete action to take">
+            <input type="text" class="input" data-ch-metric required maxlength="80" placeholder="Expected effort / hypothesis">
+            <div style="display:flex;gap:0.45rem;">
+              <button type="submit" class="btn btn-sm btn-primary">Save Channel</button>
+              <button type="button" class="btn btn-sm" data-p3-toggle-box="p3-add-channel-box">Cancel</button>
+            </div>
+          </div>
+        </form>
+      {% endif %}
+
       {% if sv.channels %}
         <div class="p3-table-wrap">
           <table class="p3-table">
@@ -521,14 +703,35 @@
         <strong>Launch Checklist</strong>
         <span class="badge badge-mint">{{ sv.checklist_done }} of {{ sv.checklist_total }} items</span>
       </div>
+      {% set cl_pct = ((sv.checklist_done * 100) // sv.checklist_total) if sv.checklist_total else 0 %}
+      <div class="p3-kpi-bar" aria-hidden="true" style="margin-bottom:0.65rem;"><span style="width:{{ cl_pct }}%;"></span></div>
+
       {% if sv.checklist %}
-        <ul class="p3-bullet-list">
+        <div style="display:grid;gap:0.4rem;">
           {% for item in sv.checklist %}
-            <li>{{ '☑' if item.done else '☐' }} {{ item.text }}</li>
+            {% if is_editable_latest %}
+              <label class="p3-checklist-row {{ 'is-done' if item.done else '' }}">
+                <input type="checkbox" data-p3-checklist-toggle="{{ loop.index0 }}" {% if item.done %}checked{% endif %}>
+                <span>{{ item.text }}</span>
+              </label>
+            {% else %}
+              <div class="p3-checklist-row {{ 'is-done' if item.done else '' }}">
+                <span aria-hidden="true">{{ icon('check', 14) if item.done else '☐' }}</span>
+                <span>{{ item.text }}</span>
+              </div>
+            {% endif %}
           {% endfor %}
-        </ul>
+        </div>
       {% else %}
-        <p class="p3-empty-copy">Add <code>- [ ]</code> items under <code>### Launch Checklist</code> in Edit mode.</p>
+        <p class="p3-empty-copy">Add <code>- [ ]</code> items under <code>### Launch Checklist</code> or use Add Task below.</p>
+      {% endif %}
+
+      {% if is_editable_latest %}
+        <form data-p3-add-task-form style="display:flex;gap:0.45rem;margin-top:0.75rem;">
+          <label for="p3-new-task-input" class="sr-only">New launch checklist task</label>
+          <input id="p3-new-task-input" type="text" class="input" required maxlength="140" placeholder="Add a concrete launch task...">
+          <button type="submit" class="btn btn-sm btn-primary">{{ icon('plus', 13) }} Add Task</button>
+        </form>
       {% endif %}
     </article>
   </div>

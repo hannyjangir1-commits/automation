@@ -1,51 +1,61 @@
 {% from "partials/_icons.html" import icon %}
 <aside class="auth-preview-col" aria-label="Sample startup workspace preview">
-  <div class="auth-preview-card">
-    <div class="auth-preview-rail" aria-hidden="true">
-      <div class="auth-rail-brand">
-        {{ icon('folder', 15) }}
-        <span>SeatScout</span>
-      </div>
-      <ul>
-        <li class="is-active">01 Idea &amp; Customer</li>
-        <li>02 Market &amp; Competitors</li>
-        <li>03 Business Model</li>
-        <li>04 Validation</li>
-        <li>05 MVP &amp; Tech Stack</li>
-        <li>06 Roadmap</li>
-        <li>07 Launch Plan</li>
-      </ul>
-    </div>
-
-    <div class="auth-preview-body">
-      <div class="auth-preview-crumb">Sample Workspace · 7 Modules</div>
-      <h2>Campus Library Seat Finder</h2>
-      <p class="auth-preview-sub">Illustrative student founder plan · No fabricated metrics</p>
-
-      <div class="auth-preview-summary">
-        <strong>Problem &amp; Concept</strong>
-        <p>
-          Help students locate quiet desks with power outlets across busy campus libraries using lightweight QR table check-ins.
-        </p>
-      </div>
-
-      <div class="auth-preview-split">
-        <div>
-          <h3>Assumptions to test</h3>
-          <ul class="auth-preview-checks">
-            <li>Students waste trips walking between full floors</li>
-            <li>2-second QR check-in tested before sensors</li>
-            <li>Pilot starts in one library cohort first</li>
-          </ul>
+  <div class="auth-split-stage vl-dot-grid">
+    <div class="auth-preview-card">
+      <div class="auth-preview-rail" aria-hidden="true">
+        <div class="auth-rail-brand">
+          {{ icon('folder', 15) }}
+          <span>SeatScout</span>
         </div>
-        <div>
-          <h3>Sample 4-week cadence</h3>
-          <p class="auth-preview-note">Target build &amp; interview checkpoints</p>
-          <div class="auth-pilot-bars" aria-hidden="true">
-            <div><span style="height:36%;"></span><small>W1</small></div>
-            <div><span style="height:54%;"></span><small>W2</small></div>
-            <div><span style="height:74%;"></span><small>W3</small></div>
-            <div><span class="is-peak" style="height:92%;"></span><small>W4</small></div>
+        <ul>
+          <li class="is-active">01 Idea &amp; Customer</li>
+          <li>02 Market &amp; Competitors</li>
+          <li>03 Business Model</li>
+          <li>04 Validation</li>
+          <li>05 MVP &amp; Tech Stack</li>
+          <li>06 Roadmap</li>
+          <li>07 Launch Plan</li>
+        </ul>
+      </div>
+
+      <div class="auth-preview-body">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem;margin-bottom:0.65rem;">
+          <div>
+            <div class="auth-preview-crumb">Sample Workspace · 7 Modules</div>
+            <h2>SeatScout — Library Seat Finder</h2>
+            <p class="auth-preview-sub" style="margin-bottom:0;">Campus QR study-desk pilot · No fabricated metrics</p>
+          </div>
+          <div style="text-align:center;flex-shrink:0;">
+            <span class="auth-readiness-ring">7/7</span>
+            <small style="display:block;font-size:0.68rem;color:var(--text-muted);margin-top:0.2rem;">Drafted</small>
+          </div>
+        </div>
+
+        <div class="auth-preview-summary">
+          <strong>Problem &amp; Pilot Scope</strong>
+          <p>
+            Help students find open quiet desks with power outlets across campus libraries via lightweight QR table check-ins.
+          </p>
+        </div>
+
+        <div class="auth-preview-split">
+          <div>
+            <h3>Assumptions to test</h3>
+            <ul class="auth-preview-checks">
+              <li>Students waste trips walking full floors</li>
+              <li>2-second QR check-in tested before sensors</li>
+              <li>Pilot starts in one campus library first</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Sample 4-week cadence</h3>
+            <p class="auth-preview-note">Target build &amp; interview steps</p>
+            <div class="auth-pilot-bars" aria-hidden="true">
+              <div><span style="height:36%;"></span><small>W1</small></div>
+              <div><span style="height:54%;"></span><small>W2</small></div>
+              <div><span style="height:74%;"></span><small>W3</small></div>
+              <div><span class="is-peak" style="height:92%;"></span><small>W4</small></div>
+            </div>
           </div>
         </div>
       </div>

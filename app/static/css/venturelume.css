@@ -1,9 +1,10 @@
-/* Venturelume Design System — Monochrome Application Tokens + Landing Accent */
+/* Venturelume Design System — Light (#FAFAF9 / #FFFFFF / #059669) + Neutral Zinc Dark (#09090B / #10B981) */
 
 :root,
 [data-theme="dark"] {
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-heading: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -17,75 +18,61 @@
   --text-lg: 1.28rem;
   --text-xl: 1.65rem;
 
-  /* Pure neutral dark palette (no green tint on non-landing pages) */
-  --bg-primary: #0d0d0f;
-  --bg-elevated: #141417;
+  /* Neutral zinc dark palette (no green-tinted dark surfaces) */
+  --bg-primary: #09090b;
+  --bg-elevated: #111113;
   --bg-card: #18181b;
-  --bg-muted: #222226;
+  --bg-muted: #27272a;
   --bg-sidebar: #111113;
 
   --border-subtle: #27272a;
-  --border-strong: #52525b;
+  --border-strong: #3f3f46;
 
-  --text-primary: #f4f4f5;
+  --text-primary: #fafafa;
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
 
-  --accent: #f4f4f5;
-  --accent-hover: #e4e4e7;
-  --accent-fg: #111113;
-  --accent-soft: rgba(244, 244, 245, 0.08);
-  --accent-text: #f4f4f5;
-  --brand-leaf: #22a06b;
+  --accent: #10b981;
+  --accent-hover: #34d399;
+  --accent-fg: #09090b;
+  --accent-soft: rgba(16, 185, 129, 0.14);
+  --accent-text: #6ee7b7;
+  --accent-border: rgba(16, 185, 129, 0.42);
+  --brand-leaf: #10b981;
 
-  --shadow-subtle: 0 4px 18px rgba(0, 0, 0, 0.28);
+  --shadow-subtle: 0 6px 24px rgba(0, 0, 0, 0.36);
 }
 
 [data-theme="light"] {
-  --bg-primary: #ffffff;
-  --bg-elevated: #fafafa;
+  --bg-primary: #fafaf9;
+  --bg-elevated: #f4f4f5;
   --bg-card: #ffffff;
   --bg-muted: #f4f4f5;
-  --bg-sidebar: #f7f7f8;
+  --bg-sidebar: #f4f4f5;
 
   --border-subtle: #e4e4e7;
-  --border-strong: #a1a1aa;
+  --border-strong: #d4d4d8;
 
-  --text-primary: #111113;
+  --text-primary: #09090b;
   --text-secondary: #52525b;
   --text-muted: #71717a;
 
-  --accent: #18181b;
-  --accent-hover: #27272a;
+  --accent: #059669;
+  --accent-hover: #047857;
   --accent-fg: #ffffff;
-  --accent-soft: #f4f4f5;
-  --accent-text: #18181b;
-  --brand-leaf: #0d5c3b;
+  --accent-soft: #ecfdf5;
+  --accent-text: #065f46;
+  --accent-border: #a7f3d0;
+  --brand-leaf: #059669;
 
-  --shadow-subtle: 0 4px 18px rgba(17, 17, 19, 0.05);
+  --shadow-subtle: 0 6px 24px rgba(9, 9, 11, 0.05);
 }
 
-/* Landing-only green brand accent */
-[data-theme="light"] body.p1-landing-body {
-  --bg-primary: #fdfdfc;
-  --bg-elevated: #f8f9f7;
-  --bg-muted: #eef1ed;
-  --bg-sidebar: #f3f5f2;
-  --border-subtle: #dfe4de;
-  --border-strong: rgba(13, 92, 59, 0.45);
-  --accent: #0d5c3b;
-  --accent-hover: #09442b;
-  --accent-fg: #ffffff;
-  --accent-soft: #e6f2ec;
-  --accent-text: #0b4c31;
-}
-
-[data-theme="dark"] body.p1-landing-body {
-  --accent: #167a50;
-  --accent-hover: #1d9462;
-  --accent-fg: #ffffff;
-  --accent-soft: rgba(22, 122, 80, 0.22);
-  --accent-text: #a5e6c5;
+h1,
+h2,
+h3,
+.brand-wordmark {
+  font-family: var(--font-heading);
 }
 
 *,
@@ -113,12 +100,8 @@ body {
 }
 
 a {
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-body.p1-landing-body a {
   color: var(--accent-text);
+  text-decoration: none;
 }
 
 a:hover {
@@ -133,12 +116,8 @@ input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 button:focus-visible {
-  outline: 2px solid var(--text-primary);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-body.p1-landing-body :focus-visible {
-  outline-color: var(--accent);
 }
 
 code,
@@ -522,7 +501,7 @@ code {
    ========================================================= */
 .app-shell {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: 232px minmax(0, 1fr);
   min-height: 100vh;
   background: var(--bg-primary);
 }
@@ -859,7 +838,7 @@ code {
    Landing Page (Approved Emerald-on-White Hero & Workspace Preview)
    ========================================================= */
 .p1-landing-hero {
-  padding: 3.5rem 0 2.5rem;
+  padding: 2.75rem 0 1.75rem;
   background: var(--bg-primary);
 }
 
@@ -1115,7 +1094,7 @@ code {
 }
 
 .p1-workspace-preview-section {
-  padding: 2rem 0 3.25rem;
+  padding: 1.5rem 0 2rem;
   background: var(--bg-primary);
 }
 
@@ -1360,7 +1339,7 @@ code {
 }
 
 .p1-pricing-section {
-  padding: 0 0 3.5rem;
+  padding: 1rem 0 2.75rem;
   background: var(--bg-primary);
 }
 
@@ -1919,7 +1898,8 @@ code {
 }
 
 .p1-theme-radio-card:has(input:checked) {
-  border-color: var(--text-primary);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
   background: var(--bg-card);
 }
 
@@ -4101,9 +4081,423 @@ body.p3-resizing .p3-split-resizer {
 }
 
 /* =========================================================
-   Consolidated Breakpoints (1100px, 860px, 520px)
+   Visual Polish Additions: Motion, Emerald Glow, Dot Grid,
+   4-Bar Password Strength, Kanban, Branching Roadmap, Steppers
    ========================================================= */
-@media (max-width: 1100px) {
+.vl-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.34rem 0.9rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 1.15rem;
+}
+
+.vl-prompt-halo {
+  position: relative;
+  max-width: 820px;
+  margin: 0 auto 1.15rem;
+}
+
+.vl-prompt-halo::before {
+  content: "";
+  position: absolute;
+  inset: -18px -22px;
+  border-radius: 26px;
+  background: radial-gradient(60% 80% at 50% 40%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 75%);
+  filter: blur(18px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.vl-prompt-halo > .p1-prompt-box {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+}
+
+.vl-prompt-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.vl-prompt-prefix {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--accent-text);
+  padding-top: 0.45rem;
+  user-select: none;
+}
+
+.vl-win-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-right: 0.6rem;
+}
+
+.vl-win-dots span {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  opacity: 0.65;
+}
+
+.vl-dot-grid {
+  background-color: var(--bg-primary);
+  background-image: radial-gradient(var(--border-subtle) 1.25px, transparent 1.25px);
+  background-size: 18px 18px;
+}
+
+.vl-showcase-section {
+  padding: 1.75rem 0;
+}
+
+/* Fail-open by default: visible if JS is disabled, blocked, or reduced motion is preferred */
+.reveal-section {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.vl-js-motion .reveal-section.vl-will-reveal:not(.is-revealed) {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+html.vl-js-motion .reveal-section.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.vl-tilt-frame {
+  transform: perspective(1200px) rotateX(var(--vl-tilt-x, 0deg)) rotateY(var(--vl-tilt-y, 0deg));
+  transition: transform 0.25s ease-out;
+  will-change: transform;
+}
+
+/* Auth 4-Bar Password Strength Meter */
+.p1-pw-strength {
+  display: grid;
+  gap: 0.32rem;
+  margin: 0.5rem 0 0.45rem;
+}
+
+.p1-pw-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.3rem;
+}
+
+.p1-pw-bar {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-muted);
+  transition: background-color 0.18s ease;
+}
+
+.p1-pw-bar.is-active {
+  background: var(--accent);
+}
+
+.p1-pw-strength-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* Auth right split preview ring */
+.auth-split-stage {
+  padding: 1.5rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+}
+
+.auth-readiness-ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  border-radius: var(--radius-pill);
+  border: 4px solid var(--accent);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+/* Module 01: Emerald Accent Hero Card */
+.p3-concept-hero {
+  border-left: 4px solid var(--accent);
+  padding: 1.1rem 1.25rem;
+  border-radius: var(--radius-md);
+  border-top: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  margin-bottom: 1rem;
+}
+
+.p3-concept-hero h3 {
+  margin: 0.3rem 0 0.35rem;
+  font-size: 1.2rem;
+}
+
+/* Module 02: KPI progress bars + Competitor featured highlight */
+.p3-kpi-bar {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-muted);
+  overflow: hidden;
+  margin-top: 0.65rem;
+}
+
+.p3-kpi-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+.p3-table th.is-featured-col,
+.p3-table td.is-featured-col {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.p3-table th.is-featured-col {
+  color: var(--accent-text);
+}
+
+/* Module 03: Health Strip + 3-Zone Flow + Economics Bar */
+.p3-health-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  margin-bottom: 0.85rem;
+}
+
+.p3-bm-flow-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.08fr) auto minmax(0, 1fr);
+  gap: 0.55rem;
+  align-items: stretch;
+}
+
+.p3-bm-connector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.p3-bm-zone.is-core-engine {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.p3-econ-card {
+  margin-top: 0.9rem;
+  padding: 0.95rem 1.05rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+}
+
+.p3-econ-bar {
+  display: flex;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--bg-muted);
+  margin: 0.55rem 0;
+  gap: 2px;
+}
+
+.p3-econ-seg-a { background: var(--accent); }
+.p3-econ-seg-b { background: #3b82f6; }
+.p3-econ-seg-c { background: #8b5cf6; }
+.p3-econ-seg-d { background: #f59e0b; }
+
+/* Module 04: Big Metric KPI & Log Interview Form */
+.p3-exp-metric {
+  font-size: 1.55rem;
+  font-weight: 700;
+  margin: 0.25rem 0 0.3rem;
+  letter-spacing: -0.02em;
+}
+
+.p3-inline-add-box {
+  margin-top: 0.85rem;
+  padding: 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+}
+
+/* Module 05: Kanban columns */
+.p3-kanban-col {
+  padding: 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+}
+
+.p3-kanban-col.is-now-col {
+  border-top: 3px solid var(--accent);
+}
+
+.p3-kanban-cards {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.65rem;
+}
+
+.p3-kanban-item {
+  padding: 0.68rem 0.78rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  font-size: var(--text-sm);
+}
+
+/* Module 06: Interactive roadmap.sh Dot-Grid Branching Graph */
+.p3-rm-zoom-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+}
+
+.p3-rm-canvas-wrap {
+  padding: 1.25rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  overflow: auto;
+}
+
+.p3-rm-stage-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  transform-origin: top center;
+  transition: transform 0.15s ease;
+}
+
+.p3-rm-tier {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(200px, 240px) minmax(120px, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.p3-rm-branch-left,
+.p3-rm-branch-right {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.p3-rm-branch-left { align-items: flex-end; }
+.p3-rm-branch-right { align-items: flex-start; }
+
+.p3-rm-subnode {
+  padding: 0.42rem 0.68rem;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-card);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  max-width: 195px;
+}
+
+.p3-rm-spine {
+  width: 2px;
+  height: 22px;
+  background: var(--accent);
+  opacity: 0.5;
+}
+
+/* Module 07: Stepper + Checklist Progress */
+.p3-phase-stepper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0.45rem;
+  margin-bottom: 0.95rem;
+}
+
+.p3-phase-card {
+  padding: 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+}
+
+.p3-phase-card.is-active-phase {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.p3-checklist-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  cursor: pointer;
+}
+
+.p3-checklist-row.is-checked span {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+/* =========================================================
+   Responsive Breakpoints (1280px, 1024px, 640px)
+   ========================================================= */
+@media (max-width: 1280px) {
+  .p3-workspace-grid {
+    --p3-context-width: 300px;
+  }
+  .p3-bm-flow-grid {
+    grid-template-columns: 1fr;
+  }
+  .p3-bm-connector,
+  .p3-phase-stepper .p3-bm-connector {
+    display: none;
+  }
+  .p3-phase-stepper {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1024px) {
   .p3-workspace-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4138,9 +4532,17 @@ body.p3-resizing .p3-split-resizer {
     grid-column: auto;
     grid-row: auto;
   }
+  .p3-roadmap-graph-layout,
+  .p3-rm-tier {
+    grid-template-columns: 1fr;
+  }
+  .p3-rm-branch-left,
+  .p3-rm-branch-right {
+    align-items: flex-start;
+  }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 640px) {
   .app-shell,
   .app-shell.is-sidebar-collapsed {
     grid-template-columns: 1fr;
@@ -4167,6 +4569,15 @@ body.p3-resizing .p3-split-resizer {
     display: block;
   }
 
+  .app-content-wrap {
+    padding: 1.1rem 0.9rem 2rem;
+  }
+  .p1-hero-inner,
+  .p1-landing-section-inner {
+    width: 100%;
+    padding: 0 1rem;
+  }
+
   .nav-center-links {
     display: none;
   }
@@ -4178,6 +4589,7 @@ body.p3-resizing .p3-split-resizer {
   .p1-mvp-columns,
   .p1-val-cards,
   .p1-pricing-limits,
+  .p1-theme-options,
   .guide-checklist,
   .grid-2,
   .grid-3,
@@ -4185,8 +4597,6 @@ body.p3-resizing .p3-split-resizer {
   .p2-blank-create-form,
   .p3-three-col,
   .p3-two-col-asymmetric,
-  .p3-bm-flow-grid,
-  .p3-roadmap-graph-layout,
   .p3-interview-split,
   .p3-bp-strip,
   .p3-blueprint-grid,
@@ -4219,20 +4629,6 @@ body.p3-resizing .p3-split-resizer {
   .p3-interview-split .is-subtab-hidden {
     display: none;
   }
-}
-
-@media (max-width: 520px) {
-  .app-content-wrap {
-    padding: 1.1rem 0.9rem 2rem;
-  }
-  .p1-hero-inner,
-  .p1-landing-section-inner {
-    width: 100%;
-    padding: 0 1rem;
-  }
-  .p1-theme-options {
-    grid-template-columns: 1fr;
-  }
   .p3-plan-main {
     padding: 0.95rem 0.85rem 2rem;
   }
@@ -4260,5 +4656,12 @@ body.p3-resizing .p3-split-resizer {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+  .reveal-section {
+    opacity: 1;
+    transform: none;
+  }
+  .vl-tilt-frame {
+    transform: none !important;
   }
 }

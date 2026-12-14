@@ -934,7 +934,22 @@ def _extract_bmc_zones(parsed: dict[str, Any], is_placeholder: bool) -> dict[str
                 break
         if not placed and len(other_notes) < 4:
             other_notes.append(item)
-    return {"canvas_blocks": blocks, "other_notes": other_notes}
+    populated_count = sum(1 for v in blocks.values() if v)
+    health_pct = round((populated_count / 9) * 100) if blocks else 0
+    cost_lines = blocks.get("Cost Structure", [])
+    est_pilot_cost = "Free-tier target ($0 host)"
+    if cost_lines:
+        est_pilot_cost = smart_truncate(cost_lines[0], 56)
+    rev_lines = blocks.get("Revenue Streams", [])
+    riskiest_block = "Revenue Streams (unverified)" if (not rev_lines or any("pre-revenue" in x.lower() or "hypothesis" in x.lower() or "$0" in x for x in rev_lines)) else "Customer Acquisition"
+    return {
+        "canvas_blocks": blocks,
+        "other_notes": other_notes,
+        "populated_count": populated_count,
+        "health_pct": health_pct,
+        "est_pilot_cost": est_pilot_cost,
+        "riskiest_block": riskiest_block,
+    }
 
 
 def _extract_experiments_list(parsed: dict[str, Any], is_placeholder: bool) -> list[dict[str, str]]:
@@ -1006,6 +1021,7 @@ def _extract_roadmap_milestones(parsed: dict[str, Any], is_placeholder: bool) ->
         target = f"Week {idx_m}"
         priority = "High" if idx_m in {1, 2} else "Medium"
         depends_on = "None" if idx_m == 1 else f"Step {idx_m - 1}"
+        branches: list[str] = []
         for extra in parts[1:]:
             if ":" in extra:
                 ek, ev = extra.split(":", 1)
@@ -1018,9 +1034,14 @@ def _extract_roadmap_milestones(parsed: dict[str, Any], is_placeholder: bool) ->
                     priority = ev.strip()
                 elif "depend" in ek_low:
                     depends_on = ev.strip()
+                elif "branch" in ek_low or "sub" in ek_low:
+                    branches = [b.strip() for b in ev.split(",") if b.strip()][:4]
         status = "Completed" if is_done else ("In Progress" if idx_m == 1 else "Planned")
         title_clean = smart_truncate(head_title.split(":", 1)[0] if ":" in head_title else head_title, 70)
         summary_clean = head_title.split(":", 1)[1].strip() if ":" in head_title else head_title
+        if not branches and summary_clean:
+            clauses = [c.strip(" .") for c in re.split(r",| and ", summary_clean) if len(c.strip()) > 3]
+            branches = [smart_truncate(c, 34) for c in clauses[:2]]
         milestones.append(
             {
                 "step": idx_m,
@@ -1031,7 +1052,9 @@ def _extract_roadmap_milestones(parsed: dict[str, Any], is_placeholder: bool) ->
                 "priority": priority,
                 "depends_on": depends_on,
                 "status": status,
-                "criteria": [summary_clean] if summary_clean else [],
+                "done": bool(is_done),
+                "branches": branches,
+                "criteria": branches or ([summary_clean] if summary_clean else []),
             }
         )
     return milestones
@@ -1161,10 +1184,19 @@ def _extract_market_and_competitors(
     comp_headers: list[str] = []
     comp_rows: list[dict[str, Any]] = []
     segments_table: dict[str, Any] | None = None
+    is_column_matrix = False
+    featured_col_idx = -1
     for tbl in parsed["tables"]:
         first_header = tbl["headers"][0].lower() if tbl["headers"] else ""
         if "criteria" in first_header or "alternative" in first_header or "competitor" in first_header:
             comp_headers = tbl["headers"]
+            is_column_matrix = "criteria" in first_header
+            if is_column_matrix:
+                for col_i, h in enumerate(comp_headers):
+                    hl = h.lower()
+                    if col_i > 0 and (project.title.lower() in hl or "our product" in hl or "seatscout" in hl):
+                        featured_col_idx = col_i
+                        break
             for r in tbl["rows"]:
                 comp_rows.append(
                     {
@@ -1209,6 +1241,8 @@ def _extract_market_and_competitors(
         "research_items": research_items[:4],
         "comp_headers": comp_headers,
         "competitor_rows": comp_rows,
+        "is_column_matrix": is_column_matrix,
+        "featured_col_idx": featured_col_idx,
         "differentiation_hypothesis": diff_hyp,
     }
 

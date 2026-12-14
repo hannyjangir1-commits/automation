@@ -5,83 +5,84 @@
 <section class="p1-landing-hero">
   <div class="container p1-hero-inner">
     <div class="p1-hero-copy">
-      <h1>Your college project could be<br class="p1-h1-break"> something bigger.</h1>
+      <span class="vl-hero-pill">{{ icon('sparkles', 14) }} Introducing Venturelume for Student Founders</span>
+      <h1>Turn your college project<br class="p1-h1-break"> into a real startup plan.</h1>
       <p class="p1-hero-sub">
-        Explore your idea through structured questions and turn it into a practical 7-module startup plan.
+        Guided discovery, 7 structured modules, and interactive roadmaps built for student founders.
       </p>
     </div>
 
-    {% if user %}
-      <form method="post" action="/chat/new" class="p1-prompt-box">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <label for="landing-idea-input" class="sr-only">Describe your project or problem</label>
-        <textarea
-          id="landing-idea-input"
-          class="p1-prompt-textarea"
-          rows="2"
-          data-landing-idea-input="true"
-          data-autogrow-textarea="true"
-          placeholder="Describe your course project, technical prototype, or a campus problem you keep noticing..."
-        ></textarea>
-        <div class="p1-prompt-actions">
-          <span class="p1-prompt-hint">Opens directly inside your Discovery Chat workspace.</span>
-          <button type="submit" class="btn btn-primary p1-prompt-cta" data-save-landing-idea="true" data-submit-loading="Opening chat...">
-            Explore my idea <span aria-hidden="true">→</span>
-          </button>
+    <div class="vl-prompt-halo">
+      {% if user %}
+        <form method="post" action="/chat/new" class="p1-prompt-box">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="landing-idea-input" class="sr-only">Describe your project or campus problem</label>
+          <div class="vl-prompt-row">
+            <span class="vl-prompt-prefix" aria-hidden="true">&gt;_</span>
+            <textarea
+              id="landing-idea-input"
+              class="p1-prompt-textarea"
+              rows="2"
+              data-landing-idea-input="true"
+              data-autogrow-textarea="true"
+              placeholder="Describe your course project or a campus problem you keep noticing..."
+            ></textarea>
+          </div>
+          <div class="p1-prompt-actions">
+            <div class="p1-example-row" style="margin:0;justify-content:flex-start;" role="group" aria-label="Try an example project">
+              <button type="button" class="p1-example-chip is-active" data-landing-example="seatscout" aria-pressed="true">
+                {{ icon('pin', 13) }} <span>SeatScout · Library</span>
+              </button>
+              <button type="button" class="p1-example-chip" data-landing-example="labqueue" aria-pressed="false">
+                {{ icon('template', 13) }} <span>LabQueue · DevTool</span>
+              </button>
+              <button type="button" class="p1-example-chip" data-landing-example="splitlease" aria-pressed="false">
+                {{ icon('folder', 13) }} <span>SplitLease · Housing</span>
+              </button>
+            </div>
+            <button type="submit" class="btn btn-primary p1-prompt-cta" data-save-landing-idea="true" data-submit-loading="Opening chat...">
+              Explore idea <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </form>
+      {% else %}
+        <div class="p1-prompt-box">
+          <label for="landing-idea-input" class="sr-only">Describe your project or campus problem</label>
+          <div class="vl-prompt-row">
+            <span class="vl-prompt-prefix" aria-hidden="true">&gt;_</span>
+            <textarea
+              id="landing-idea-input"
+              class="p1-prompt-textarea"
+              rows="2"
+              data-landing-idea-input="true"
+              data-autogrow-textarea="true"
+              placeholder="Describe your course project or a campus problem you keep noticing..."
+            ></textarea>
+          </div>
+          <div class="p1-prompt-actions">
+            <div class="p1-example-row" style="margin:0;justify-content:flex-start;" role="group" aria-label="Try an example project">
+              <button type="button" class="p1-example-chip is-active" data-landing-example="seatscout" aria-pressed="true">
+                {{ icon('pin', 13) }} <span>SeatScout · Library</span>
+              </button>
+              <button type="button" class="p1-example-chip" data-landing-example="labqueue" aria-pressed="false">
+                {{ icon('template', 13) }} <span>LabQueue · DevTool</span>
+              </button>
+              <button type="button" class="p1-example-chip" data-landing-example="splitlease" aria-pressed="false">
+                {{ icon('folder', 13) }} <span>SplitLease · Housing</span>
+              </button>
+            </div>
+            <a href="/auth/signup" class="btn btn-primary p1-prompt-cta" data-save-landing-idea="true">
+              Explore idea <span aria-hidden="true">→</span>
+            </a>
+          </div>
         </div>
-      </form>
-    {% else %}
-      <div class="p1-prompt-box">
-        <label for="landing-idea-input" class="sr-only">Describe your project or problem</label>
-        <textarea
-          id="landing-idea-input"
-          class="p1-prompt-textarea"
-          rows="2"
-          data-landing-idea-input="true"
-          data-autogrow-textarea="true"
-          placeholder="Describe your course project, technical prototype, or a campus problem you keep noticing..."
-        ></textarea>
-        <div class="p1-prompt-actions">
-          <span class="p1-prompt-hint">Your draft stays saved across sign up and onboarding.</span>
-          <a href="/auth/signup" class="btn btn-primary p1-prompt-cta" data-save-landing-idea="true">
-            Explore my idea <span aria-hidden="true">→</span>
-          </a>
-        </div>
-      </div>
-    {% endif %}
-
-    <div class="p1-example-row" role="group" aria-label="Try an example project">
-      <span class="p1-example-label">Preview an example:</span>
-      <button
-        type="button"
-        class="p1-example-chip is-active"
-        data-landing-example="seatscout"
-        aria-pressed="true"
-      >
-        {{ icon('pin', 14) }}
-        <span>SeatScout · Library</span>
-      </button>
-      <button
-        type="button"
-        class="p1-example-chip"
-        data-landing-example="labqueue"
-        aria-pressed="false"
-      >
-        {{ icon('template', 14) }}
-        <span>LabQueue · DevTool</span>
-      </button>
-      <button
-        type="button"
-        class="p1-example-chip"
-        data-landing-example="splitlease"
-        aria-pressed="false"
-      >
-        {{ icon('folder', 14) }}
-        <span>SplitLease · Housing</span>
-      </button>
+      {% endif %}
     </div>
+    <p class="p1-prompt-hint" style="text-align:center;margin:0.35rem 0 1.25rem;">
+      Your draft carries straight into guided discovery when you continue.
+    </p>
 
-    <article class="p1-showcase-card" id="examples" aria-live="polite">
+    <article class="p1-showcase-card reveal-section" id="examples" aria-live="polite">
       <div class="p1-showcase-head">
         <div class="p1-showcase-title-group">
           <span class="p1-project-badge-icon" aria-hidden="true">
@@ -89,10 +90,10 @@
           </span>
           <div>
             <h2 data-example-title>SeatScout</h2>
-            <p data-example-subtitle>A campus library seat finder helping students locate available study desks fast.</p>
+            <p data-example-subtitle>Campus library seat finder helping students locate quiet powered desks via QR check-ins.</p>
           </div>
         </div>
-        <span class="badge badge-mint" data-example-badge>Sample workspace</span>
+        <span class="badge badge-mint" data-example-badge>Library example</span>
       </div>
 
       <div class="p1-showcase-pillars">
@@ -107,7 +108,7 @@
             </div>
           </div>
           <p data-example-customer-body>
-            Students who walk between floors or buildings during busy weeks looking for quiet seats with outlets.
+            Students walking floor-to-floor during busy weeks who want to quickly locate an available quiet desk with an outlet.
           </p>
         </div>
 
@@ -122,7 +123,7 @@
             </div>
           </div>
           <p data-example-mvp-body>
-            A lightweight mobile web view for a single library where students scan desk QR codes to share seat availability.
+            A lightweight mobile web view for a single library where students scan desk QR codes without physical sensors.
           </p>
         </div>
 
@@ -137,7 +138,7 @@
             </div>
           </div>
           <p data-example-action-body>
-            Talk to 15 library regulars about recent seat searches before writing custom QR software.
+            Talk to 15 library regulars about past seat-finding habits before writing custom QR software.
           </p>
         </div>
       </div>
@@ -146,7 +147,7 @@
         <span class="p1-assumptions-label">Illustrative assumptions (unverified):</span>
         <div class="p1-assumption-pills" data-example-assumptions>
           <span class="p1-assumption-pill">~300 daily library users</span>
-          <span class="p1-assumption-pill">≥60% check-in participation goal</span>
+          <span class="p1-assumption-pill">&gt;=60% check-in participation goal</span>
           <span class="p1-assumption-pill">0 interviews logged yet</span>
         </div>
       </div>
@@ -154,53 +155,33 @@
   </div>
 </section>
 
-<section id="how-it-works" class="p1-workspace-preview-section" aria-labelledby="preview-section-heading">
+<section id="how-it-works" class="p1-workspace-preview-section reveal-section" aria-labelledby="preview-section-heading">
   <div class="container p1-landing-section-inner">
     <div class="p1-section-intro">
       <h2 id="preview-section-heading">Inside the <span data-ws-project-name>SeatScout</span> workspace</h2>
-      <p>Move from guided discovery into seven structured planning modules. Select any step below to inspect the live workspace layout.</p>
+      <p>Move from guided discovery into seven structured planning modules. Select any module below to inspect the live workspace layout.</p>
     </div>
 
-    <div class="p1-preview-shell">
+    <div class="p1-preview-shell vl-tilt-frame" data-scroll-tilt>
       <div class="p1-preview-topbar">
         <div class="p1-preview-crumbs">
+          <div class="vl-win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
           <span class="p1-preview-brand-mini" data-ws-project-name>SeatScout</span>
           <span aria-hidden="true">/</span>
           <span data-ws-crumb>01 Idea &amp; Customer</span>
         </div>
         <div class="p1-preview-tablist" role="tablist" aria-label="Workspace preview views">
-          <button
-            id="ws-tab-chat"
-            type="button"
-            class="p1-ws-tab is-active"
-            role="tab"
-            aria-selected="true"
-            aria-controls="ws-panel"
-            data-ws-key="chat"
-          >
+          <button id="ws-tab-chat" type="button" class="p1-ws-tab is-active" role="tab" aria-selected="true" aria-controls="ws-panel" data-ws-key="chat">
             Discovery Chat
           </button>
-          <button
-            id="ws-tab-mvp"
-            type="button"
-            class="p1-ws-tab"
-            role="tab"
-            aria-selected="false"
-            aria-controls="ws-panel"
-            data-ws-key="mvp"
-          >
-            MVP &amp; Tech Stack
+          <button id="ws-tab-model" type="button" class="p1-ws-tab" role="tab" aria-selected="false" aria-controls="ws-panel" data-ws-key="model">
+            3-Zone Model
           </button>
-          <button
-            id="ws-tab-validation"
-            type="button"
-            class="p1-ws-tab"
-            role="tab"
-            aria-selected="false"
-            aria-controls="ws-panel"
-            data-ws-key="validation"
-          >
-            Validation &amp; Roadmap
+          <button id="ws-tab-mvp" type="button" class="p1-ws-tab" role="tab" aria-selected="false" aria-controls="ws-panel" data-ws-key="mvp">
+            MVP Scope
+          </button>
+          <button id="ws-tab-roadmap" type="button" class="p1-ws-tab" role="tab" aria-selected="false" aria-controls="ws-panel" data-ws-key="roadmap">
+            Roadmap Graph
           </button>
         </div>
       </div>
@@ -270,36 +251,32 @@
             </div>
           </div>
 
-          <!-- View 3: Business Model -->
+          <!-- View 3: Business Model (3-Zone Preview) -->
           <div class="p1-ws-view" data-ws-view="model" hidden>
             <div class="p1-ws-view-head">
               <div>
                 <h3 data-ws-model-heading>Three-Zone Value Flow</h3>
-                <p>Connect how the product runs, the core user outcome, and sustainable distribution.</p>
+                <p>Connect how the product runs, the core user outcome, and who you serve first.</p>
               </div>
-              <span class="badge">Module 03</span>
+              <span class="badge badge-mint">Option B · 3-Zone</span>
             </div>
-            <div class="p1-mvp-columns">
-              <div class="p1-mvp-col">
-                <h4>How We Build</h4>
-                <ul>
-                  <li data-ws-model-build>Lightweight web app + QR desk tags</li>
-                  <li>Zero custom hardware required</li>
-                </ul>
+            <div class="p3-bm-flow-grid">
+              <div class="p3-bm-zone">
+                <div class="p3-bm-zone-head"><strong>HOW WE BUILD</strong><span class="badge">Feasibility</span></div>
+                <p class="p3-card-copy" data-ws-model-build>Lightweight web app + QR desk tags</p>
+                <p class="p1-field-sub" style="margin:0;">Free-tier hosting + zero custom hardware.</p>
               </div>
-              <div class="p1-mvp-col">
-                <h4>Core Value</h4>
-                <ul>
-                  <li data-ws-model-value>Live open-seat visibility before walking</li>
-                  <li>Clear quiet &amp; outlet indicators</li>
-                </ul>
+              <div class="p3-bm-connector" aria-hidden="true">→</div>
+              <div class="p3-bm-zone is-core-engine">
+                <div class="p3-bm-zone-head"><strong>CORE VALUE ENGINE</strong><span class="badge badge-mint">Core</span></div>
+                <p class="p3-card-copy" data-ws-model-value>Live open-seat visibility before walking</p>
+                <p class="p1-field-sub" style="margin:0;">Quiet zones + outlet tags + timestamp freshness.</p>
               </div>
-              <div class="p1-mvp-col">
-                <h4>Who We Serve</h4>
-                <ul>
-                  <li data-ws-model-serve>Daily library regulars &amp; campus study groups</li>
-                  <li>Potential campus services partnership later</li>
-                </ul>
+              <div class="p3-bm-connector" aria-hidden="true">→</div>
+              <div class="p3-bm-zone">
+                <div class="p3-bm-zone-head"><strong>WHO WE SERVE</strong><span class="badge">Desirability</span></div>
+                <p class="p3-card-copy" data-ws-model-serve>Daily library regulars &amp; study groups</p>
+                <p class="p1-field-sub" style="margin:0;">Reached via table QR flyers &amp; campus clubs.</p>
               </div>
             </div>
           </div>
@@ -337,7 +314,7 @@
               <span class="badge badge-mint">Now / Later / Out</span>
             </div>
             <div class="p1-mvp-columns">
-              <div class="p1-mvp-col">
+              <div class="p1-mvp-col p3-kanban-col is-now-col">
                 <h4>Build now</h4>
                 <ul data-ws-mvp-now>
                   <li>One target library pilot</li>
@@ -371,18 +348,21 @@
                 <h3>Execution Roadmap</h3>
                 <p>Sequence problem discovery, prototype delivery, and your first small-cohort test.</p>
               </div>
-              <span class="badge">Module 06</span>
+              <span class="badge badge-mint">Dot-Grid Graph</span>
             </div>
-            <div class="p1-val-cards">
-              <div class="p1-val-card">
-                <small>Milestone 01</small>
-                <strong>Validate problem &amp; workflow</strong>
-                <p>Complete 15 behavioral interviews and confirm top pain pattern.</p>
-              </div>
-              <div class="p1-val-card">
-                <small>Milestone 02</small>
-                <strong data-ws-roadmap-m2>Ship single-cohort MVP</strong>
-                <p>Launch smallest working workflow and observe real usage for two weeks.</p>
+            <div class="vl-dot-grid p3-rm-canvas-wrap">
+              <div class="p3-rm-stage-flow">
+                <div class="p3-rm-tier">
+                  <div class="p3-rm-branch-left"><span class="p3-rm-subnode">Interview 15 Students</span></div>
+                  <div class="p3-graph-node is-selected"><span class="badge badge-mint mono">01</span><div class="p3-graph-node-body"><strong>Validate Problem</strong><small>Target: Week 1</small></div></div>
+                  <div class="p3-rm-branch-right"><span class="p3-rm-subnode">Library Staff Approval</span></div>
+                </div>
+                <div class="p3-rm-spine" aria-hidden="true"></div>
+                <div class="p3-rm-tier">
+                  <div class="p3-rm-branch-left"><span class="p3-rm-subnode">QR Check-in API</span></div>
+                  <div class="p3-graph-node"><span class="badge mono">02</span><div class="p3-graph-node-body"><strong data-ws-roadmap-m2>Build QR Pilot MVP</strong><small>Target: Week 2</small></div></div>
+                  <div class="p3-rm-branch-right"><span class="p3-rm-subnode">Quiet &amp; Power Filters</span></div>
+                </div>
               </div>
             </div>
           </div>
@@ -394,7 +374,7 @@
                 <h3>Launch Plan</h3>
                 <p>Roll out to a narrow first cohort before broad campus announcements.</p>
               </div>
-              <span class="badge">Module 07</span>
+              <span class="badge badge-mint">Module 07</span>
             </div>
             <div class="p1-mvp-columns">
               <div class="p1-mvp-col">
@@ -404,7 +384,7 @@
                   <li>Collect direct onboarding friction</li>
                 </ul>
               </div>
-              <div class="p1-mvp-col">
+              <div class="p1-mvp-col p3-kanban-col is-now-col">
                 <h4>Phase 2 · Pilot Rollout</h4>
                 <ul>
                   <li data-ws-launch-p2>Focused single-building launch</li>
@@ -426,19 +406,149 @@
   </div>
 </section>
 
-<section id="limits" class="p1-pricing-section" aria-labelledby="limits-heading">
+<!-- Scroll Showcase 1: 3-Zone Business Model Value Flow (matching video 00:03-00:05) -->
+<section class="vl-showcase-section reveal-section" aria-labelledby="bm-flow-showcase-heading">
+  <div class="container p1-landing-section-inner">
+    <div class="p1-section-intro" style="text-align:center;margin-left:auto;margin-right:auto;">
+      <span class="vl-hero-pill">3-Zone Value Flow</span>
+      <h2 id="bm-flow-showcase-heading">Connect operations, core value, and distribution</h2>
+      <p>Replace disconnected sticky-note grids with a guided feasibility-to-desirability board plus transparent pilot economics.</p>
+    </div>
+
+    <div class="p1-showcase-card vl-tilt-frame" data-scroll-tilt>
+      <div class="p3-health-strip">
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <span class="badge badge-mint">SeatScout · 03 Business Model</span>
+          <span class="badge">Illustrative Pilot Economics</span>
+        </div>
+        <span class="p1-field-sub" style="margin:0;">Est. Pilot Cost: <strong class="mono">~₹300 / $0 host</strong> · 0 hardware sensors</span>
+      </div>
+
+      <div class="p3-bm-flow-grid">
+        <div class="p3-bm-zone">
+          <div class="p3-bm-zone-head"><strong>HOW WE BUILD</strong><span class="badge">Feasibility</span></div>
+          <div class="p3-struct-card"><strong>Key Partners</strong><p class="p3-card-copy">Campus library staff &amp; study clubs</p></div>
+          <div class="p3-struct-card"><strong>Key Activities</strong><p class="p3-card-copy">Freshness timeout past 30 min</p></div>
+          <div class="p3-struct-card"><strong>Key Resources</strong><p class="p3-card-copy">Zone floor map &amp; student check-ins</p></div>
+        </div>
+
+        <div class="p3-bm-connector" aria-hidden="true">→</div>
+
+        <div class="p3-bm-zone is-core-engine">
+          <div class="p3-bm-zone-head"><strong>CORE VALUE ENGINE</strong><span class="badge badge-mint">Central Node</span></div>
+          <div class="p3-struct-card">
+            <strong>Live Desk Availability</strong>
+            <p class="p3-card-copy">Check quiet zones &amp; power outlets before walking across campus.</p>
+          </div>
+          <div class="p3-struct-card">
+            <strong>2-Second QR Check-in</strong>
+            <p class="p3-card-copy">No account required to glance at room status; simple QR tap updates zone count.</p>
+          </div>
+          <div class="p3-struct-card">
+            <strong>Staleness Transparency</strong>
+            <p class="p3-card-copy">Unrefreshed zones expire to Unknown cleanly instead of guessing.</p>
+          </div>
+        </div>
+
+        <div class="p3-bm-connector" aria-hidden="true">→</div>
+
+        <div class="p3-bm-zone">
+          <div class="p3-bm-zone-head"><strong>WHO WE SERVE</strong><span class="badge">Desirability</span></div>
+          <div class="p3-struct-card"><strong>Customer Segments</strong><p class="p3-card-copy">Daily library regulars &amp; commuters</p></div>
+          <div class="p3-struct-card"><strong>Channels</strong><p class="p3-card-copy">Approved QR table tents &amp; study Discords</p></div>
+          <div class="p3-struct-card"><strong>Relationships</strong><p class="p3-card-copy">Post-check-in accuracy pulse</p></div>
+        </div>
+      </div>
+
+      <div class="p3-econ-card">
+        <div class="p3-struct-head" style="margin-bottom:0.25rem;">
+          <strong>Economics Engine (Illustrative Pilot)</strong>
+          <span class="badge">Free-tier web stack + QR cards</span>
+        </div>
+        <div class="p3-econ-bar" aria-hidden="true">
+          <span class="p3-econ-seg-a" style="width:72%;"></span>
+          <span class="p3-econ-seg-b" style="width:18%;"></span>
+          <span class="p3-econ-seg-c" style="width:10%;"></span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:1rem;font-size:0.8rem;color:var(--text-secondary);">
+          <span><strong class="mono">$0/mo</strong> Web Hosting (Free tier)</span>
+          <span><strong class="mono">~₹300</strong> Printed QR Table Tents (Assumption)</span>
+          <span><strong class="mono">$0</strong> Hardware Sensors (Skipped)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Scroll Showcase 2: Interactive Dot-Grid Roadmap + Inspector (matching video 00:06-00:09) -->
+<section class="vl-showcase-section reveal-section" aria-labelledby="roadmap-showcase-heading">
+  <div class="container p1-landing-section-inner">
+    <div class="p1-section-intro" style="text-align:center;margin-left:auto;margin-right:auto;">
+      <span class="vl-hero-pill">Interactive Execution Roadmap</span>
+      <h2 id="roadmap-showcase-heading">Visual milestones paired with live deliverables</h2>
+      <p>Inspect dependencies, deliverables, and pilot sequence inside a branching dot-grid graph before writing extra code.</p>
+    </div>
+
+    <div class="p1-showcase-card vl-tilt-frame" data-scroll-tilt>
+      <div class="p3-roadmap-graph-layout">
+        <div class="vl-dot-grid p3-rm-canvas-wrap">
+          <div class="p3-rm-stage-flow">
+            <div class="p3-rm-tier">
+              <div class="p3-rm-branch-left"><span class="p3-rm-subnode">Interview 15 Students</span></div>
+              <div class="p3-graph-node"><span class="badge mono">01</span><div class="p3-graph-node-body"><strong>1. Validate Problem</strong><small>Discovery · Week 1</small></div></div>
+              <div class="p3-rm-branch-right"><span class="p3-rm-subnode">Library Staff Approval</span></div>
+            </div>
+            <div class="p3-rm-spine" aria-hidden="true"></div>
+            <div class="p3-rm-tier">
+              <div class="p3-rm-branch-left"><span class="p3-rm-subnode">QR Check-in API</span></div>
+              <div class="p3-graph-node is-selected"><span class="badge badge-mint mono">02</span><div class="p3-graph-node-body"><strong>2. Build QR MVP</strong><small>Milestone · Active Target</small></div></div>
+              <div class="p3-rm-branch-right"><span class="p3-rm-subnode">Quiet &amp; Power Filters</span></div>
+            </div>
+            <div class="p3-rm-spine" aria-hidden="true"></div>
+            <div class="p3-rm-tier">
+              <div class="p3-rm-branch-left"><span class="p3-rm-subnode">Print QR Table Cards</span></div>
+              <div class="p3-graph-node"><span class="badge mono">03</span><div class="p3-graph-node-body"><strong>3. 2-Week Library Pilot</strong><small>Validation · Weeks 3–4</small></div></div>
+              <div class="p3-rm-branch-right"><span class="p3-rm-subnode">Track Repeat Check-ins</span></div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="p3-struct-card" aria-label="Sample node inspector">
+          <div class="p3-struct-head">
+            <strong>Inspector · 2. Build QR MVP</strong>
+            <span class="badge badge-mint">Target</span>
+          </div>
+          <dl class="p3-kv-table">
+            <div><dt>Owner</dt><dd>Founder</dd></div>
+            <div><dt>Target Window</dt><dd>Week 2</dd></div>
+            <div><dt>Priority</dt><dd>High</dd></div>
+            <div><dt>Depends on</dt><dd>1. Validate Problem</dd></div>
+          </dl>
+          <p class="p1-field-sub" style="margin:0.85rem 0 0.45rem;font-weight:600;color:var(--text-primary);">Deliverables</p>
+          <ul class="p3-bullet-list">
+            <li>QR Check-in endpoint &amp; room zone schema</li>
+            <li>Table card landing view (Available / Mostly Full / Full)</li>
+            <li>30-minute automatic freshness expiry</li>
+          </ul>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="limits" class="p1-pricing-section reveal-section" aria-labelledby="limits-heading">
   <div class="container p1-landing-section-inner">
     <div class="p1-section-intro">
-      <h2 id="limits-heading">Workspace limits in Venturelume v1</h2>
-      <p>Built for student founders without paid checkout or subscriptions. Work within straightforward workspace limits and export your data anytime.</p>
+      <h2 id="limits-heading">Free v1 workspace limits</h2>
+      <p>Venturelume v1 has no paid tiers or checkout. Build, validate, and export your startup plan within clear workspace limits.</p>
     </div>
 
     <div class="p1-pricing-card">
       <div class="p1-pricing-header">
         <div>
-          <span class="badge badge-mint">Student Founder Access</span>
-          <h3>Structured discovery, seven planning modules, and full export</h3>
-          <p>Turn rough course builds or campus ideas into clear, editable startup documents with version control.</p>
+          <span class="badge badge-mint">Free v1 Access</span>
+          <h3>Everything needed to turn a student build into a startup plan</h3>
+          <p>Guided discovery, seven connected modules, independent version history, and full Markdown/JSON export.</p>
         </div>
       </div>
 
@@ -449,30 +559,30 @@
         </div>
         <div class="p1-pricing-limit-item">
           <dt>Core &amp; custom modules</dt>
-          <dd>7 core workflow modules, optional Financial Planning and custom modules, with up to 3 saved versions per module.</dd>
+          <dd>7 core workflow modules, optional Financial Planning and custom modules, with up to 3 saved versions each.</dd>
         </div>
         <div class="p1-pricing-limit-item">
           <dt>Discovery &amp; Ask AI</dt>
-          <dd>Adaptive discovery chat, an editable project brief, contextual Ask AI assistance, and a derived Startup Blueprint summary.</dd>
+          <dd>Adaptive discovery chat, editable Idea Brief, contextual Ask AI drawer, and derived Startup Blueprint.</dd>
         </div>
         <div class="p1-pricing-limit-item">
           <dt>Export &amp; account control</dt>
-          <dd>Download any project as Markdown or JSON, or export and permanently delete your account inside Settings.</dd>
+          <dd>Full Markdown and JSON export plus permanent account deletion anytime inside Settings.</dd>
         </div>
       </dl>
     </div>
 
     <div class="p1-landing-bottom-cta">
       <div>
-        <h2>Ready to map your own project?</h2>
-        <p>Start a guided discovery chat or create a structured 7-module workspace in seconds.</p>
+        <h2>Turn your idea into a startup today.</h2>
+        <p>Start with a free guided conversation and build a testable plan you own completely.</p>
       </div>
       <div class="p1-bottom-cta-actions">
         <a href="{{ '/chat' if user else '/auth/signup' }}" class="btn btn-primary btn-large">
-          {{ 'Open workspace' if user else 'Create free account' }} <span aria-hidden="true">→</span>
+          {{ 'Open workspace' if user else 'Start free' }} <span aria-hidden="true">→</span>
         </a>
         {% if not user %}
-          <a href="/auth/signin" class="btn btn-large">Sign in</a>
+          <a href="/auth/signin" class="btn btn-large">Log in</a>
         {% endif %}
       </div>
     </div>

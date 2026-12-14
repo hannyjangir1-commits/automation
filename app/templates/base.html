@@ -13,9 +13,12 @@
   <meta property="og:url" content="{{ settings.app_base_url.rstrip('/') }}{{ request.url.path }}">
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <title>{% block title %}Venturelume — Turn your project into a startup plan.{% endblock %}</title>
-  <link rel="stylesheet" href="/static/css/venturelume.css?v=20261214-v2">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="/static/css/venturelume.css?v=20261214-v3">
   <script src="/static/vendor/htmx.min.js" nonce="{{ csp_nonce }}" defer></script>
-  <script src="/static/js/venturelume.js?v=20261214-v2" nonce="{{ csp_nonce }}" defer></script>
+  <script src="/static/js/venturelume.js?v=20261214-v3" nonce="{{ csp_nonce }}" defer></script>
 </head>
 <body class="{{ 'p1-landing-body' if is_landing else ('p1-auth-body' if is_auth else 'p1-app-body') }}">
   <a href="#main-content" class="skip-link">Skip to main content</a>

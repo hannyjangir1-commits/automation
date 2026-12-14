@@ -61,6 +61,82 @@
     }
   }
 
+  const prefersReducedMotion =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Fail-open scroll reveals for landing showcases and subtle restrained tilt
+  const revealSections = Array.from(document.querySelectorAll(".reveal-section"));
+  if (revealSections.length) {
+    if (!prefersReducedMotion && "IntersectionObserver" in window) {
+      document.documentElement.classList.add("vl-js-motion");
+      const vh = window.innerHeight || 900;
+      const pending = [];
+      revealSections.forEach((sec) => {
+        const rect = sec.getBoundingClientRect();
+        if (rect.top <= vh * 0.92) {
+          sec.classList.add("is-revealed");
+        } else {
+          sec.classList.add("vl-will-reveal");
+          pending.push(sec);
+        }
+      });
+
+      const revealEl = (el) => {
+        el.classList.add("is-revealed");
+        el.classList.remove("vl-will-reveal");
+      };
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting || entry.boundingClientRect.top <= (window.innerHeight || 900)) {
+              revealEl(entry.target);
+              observer.unobserve(entry.target);
+            }
+          });
+        },
+        { rootMargin: "0px 0px 140px 0px", threshold: 0.01 }
+      );
+
+      pending.forEach((sec) => observer.observe(sec));
+
+      const revealVisibleOnScroll = () => {
+        const viewBottom = (window.innerHeight || 900) + 120;
+        pending.forEach((sec) => {
+          if (!sec.classList.contains("is-revealed") && sec.getBoundingClientRect().top <= viewBottom) {
+            revealEl(sec);
+            observer.unobserve(sec);
+          }
+        });
+      };
+      window.addEventListener("scroll", revealVisibleOnScroll, { passive: true });
+      window.setTimeout(() => {
+        revealSections.forEach(revealEl);
+      }, 1800);
+    } else {
+      revealSections.forEach((sec) => sec.classList.add("is-revealed"));
+    }
+  }
+
+  if (!prefersReducedMotion) {
+    document.querySelectorAll("[data-scroll-tilt]").forEach((frame) => {
+      if (!(frame instanceof HTMLElement)) return;
+      frame.addEventListener("pointermove", (event) => {
+        const rect = frame.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = (event.clientX - rect.left) / rect.width - 0.5;
+        const py = (event.clientY - rect.top) / rect.height - 0.5;
+        frame.style.setProperty("--vl-tilt-x", `${(-py * 2.4).toFixed(2)}deg`);
+        frame.style.setProperty("--vl-tilt-y", `${(px * 2.4).toFixed(2)}deg`);
+      });
+      frame.addEventListener("pointerleave", () => {
+        frame.style.removeProperty("--vl-tilt-x");
+        frame.style.removeProperty("--vl-tilt-y");
+      });
+    });
+  }
+
   // Clear saved ideas/drafts on signout or logout-all
   document.querySelectorAll("form[action='/auth/signout'], form[action='/profile/logout-all']").forEach((form) => {
     form.addEventListener("submit", clearPendingIdeaAndDrafts);
@@ -721,6 +797,11 @@
     const listId = input.getAttribute("data-pw-checklist");
     const list = listId ? document.getElementById(listId) : null;
     if (!(input instanceof HTMLInputElement) || !list) return;
+    const fieldGroup = input.closest(".form-group") || input.parentElement?.parentElement;
+    const meter = fieldGroup ? fieldGroup.querySelector("[data-pw-strength-meter]") : null;
+    const meterBars = meter ? Array.from(meter.querySelectorAll("[data-pw-bar]")) : [];
+    const meterLabel = meter ? meter.querySelector("[data-pw-strength-label]") : null;
+
     const updateChecklist = () => {
       const val = input.value;
       const checks = {
@@ -736,6 +817,31 @@
           item.classList.toggle("is-met", checks[rule]);
         }
       });
+      const passedCount = Object.values(checks).filter(Boolean).length;
+      let level = 0;
+      let labelText = "Min 8 chars, upper, lower, number, symbol";
+      if (val.length > 0) {
+        if (passedCount <= 2) {
+          level = 1;
+          labelText = "Weak password · keep adding requirements";
+        } else if (passedCount === 3) {
+          level = 2;
+          labelText = "Fair password · almost there";
+        } else if (passedCount === 4) {
+          level = 3;
+          labelText = "Good password · 1 requirement left";
+        } else {
+          level = 4;
+          labelText = "Strong password · 8+ chars, number & symbol";
+        }
+      }
+      meterBars.forEach((bar) => {
+        const idx = Number(bar.getAttribute("data-pw-bar") || "0");
+        bar.classList.toggle("is-active", idx > 0 && idx <= level);
+      });
+      if (meterLabel) {
+        meterLabel.textContent = labelText;
+      }
     };
     input.addEventListener("input", updateChecklist);
     updateChecklist();
@@ -1603,7 +1709,31 @@
 
       const nodes = Array.from(roadmapShell.querySelectorAll("[data-roadmap-node]"));
       const inspector = roadmapShell.querySelector("[data-roadmap-inspector]");
+      const zoomStage = roadmapShell.querySelector("[data-roadmap-zoom-stage]");
+      const zoomLabel = roadmapShell.querySelector("[data-rm-zoom-label]");
+      if (zoomStage instanceof HTMLElement) {
+        let rmScale = 1;
+        const applyZoom = (nextScale) => {
+          rmScale = Math.min(1.25, Math.max(0.7, Math.round(nextScale * 100) / 100));
+          zoomStage.style.transform = `scale(${rmScale})`;
+          if (zoomLabel) zoomLabel.textContent = `${Math.round(rmScale * 100)}%`;
+        };
+        roadmapShell.querySelectorAll("[data-rm-zoom]").forEach((zBtn) => {
+          zBtn.addEventListener("click", () => {
+            const action = zBtn.getAttribute("data-rm-zoom");
+            if (action === "in") applyZoom(rmScale + 0.1);
+            else if (action === "out") applyZoom(rmScale - 0.1);
+            else applyZoom(1);
+          });
+        });
+      }
+
       if (nodes.length && inspector) {
+        const idxInput = inspector.querySelector("[data-inspector-index-input]");
+        const targetInput = inspector.querySelector("[data-inspector-target-input]");
+        const statusInput = inspector.querySelector("[data-inspector-status-input]");
+        const priorityInput = inspector.querySelector("[data-inspector-priority-input]");
+
         const setInspector = (nodeEl) => {
           nodes.forEach((n) => {
             const sel = n === nodeEl;
@@ -1623,11 +1753,250 @@
             const target = inspector.querySelector(sel);
             if (target) target.textContent = val;
           });
+          if (idxInput instanceof HTMLInputElement) idxInput.value = nodeEl.getAttribute("data-node-index") || "0";
+          if (targetInput instanceof HTMLInputElement) targetInput.value = nodeEl.getAttribute("data-node-target") || "";
+          if (statusInput instanceof HTMLSelectElement) statusInput.value = nodeEl.getAttribute("data-node-status") || "Planned";
+          if (priorityInput instanceof HTMLSelectElement) priorityInput.value = nodeEl.getAttribute("data-node-priority") || "Medium";
         };
         nodes.forEach((node) => {
           node.addEventListener("click", () => setInspector(node));
         });
       }
+    }
+
+    // 10f-3. Persistent Markdown-in-place actions for Modules 02, 03, 04, 06, 07
+    const submitMarkdownTransform = (transformFn) => {
+      const form = p3Workspace.querySelector("[data-p3-editor-form]");
+      const ta = p3Workspace.querySelector("[data-p3-markdown-editor]");
+      if (!(form instanceof HTMLFormElement) || !(ta instanceof HTMLTextAreaElement)) return;
+      const nextMd = transformFn(ta.value);
+      if (typeof nextMd !== "string") return;
+      ta.value = nextMd;
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+      window.setTimeout(() => {
+        if (typeof form.requestSubmit === "function") {
+          form.requestSubmit();
+        } else {
+          form.submit();
+        }
+      }, 10);
+    };
+
+    const appendUnderHeading = (mdText, headingRegex, headingTitle, lineToAppend) => {
+      const lines = mdText.replace(/\r\n/g, "\n").split("\n");
+      const hIdx = lines.findIndex((ln) => headingRegex.test(ln.trim()));
+      if (hIdx === -1) {
+        const trimmed = mdText.trimEnd();
+        return `${trimmed}${trimmed ? "\n\n" : ""}${headingTitle}\n${lineToAppend}\n`;
+      }
+      let insertAt = lines.length;
+      for (let i = hIdx + 1; i < lines.length; i += 1) {
+        if (/^#{1,4}\s+/.test(lines[i].trim())) {
+          insertAt = i;
+          break;
+        }
+      }
+      while (insertAt > hIdx + 1 && !lines[insertAt - 1].trim()) {
+        insertAt -= 1;
+      }
+      lines.splice(insertAt, 0, lineToAppend);
+      return lines.join("\n");
+    };
+
+    p3Workspace.querySelectorAll("[data-p3-toggle-box]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const boxId = btn.getAttribute("data-p3-toggle-box");
+        const box = boxId ? document.getElementById(boxId) : null;
+        if (!(box instanceof HTMLElement)) return;
+        box.hidden = !box.hidden;
+        if (!box.hidden) {
+          const firstField = box.querySelector("input, textarea, select");
+          if (firstField instanceof HTMLElement) firstField.focus();
+        }
+      });
+    });
+
+    p3Workspace.querySelectorAll("[data-p3-print-view]").forEach((btn) => {
+      btn.addEventListener("click", () => window.print());
+    });
+
+    p3Workspace.querySelectorAll("[data-p3-export-csv]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const table = document.getElementById("p3-competitor-table");
+        if (!(table instanceof HTMLTableElement)) return;
+        const rows = Array.from(table.querySelectorAll("tr")).map((tr) =>
+          Array.from(tr.querySelectorAll("th, td"))
+            .map((cell) => `"${(cell.textContent || "").trim().replace(/"/g, '""')}"`)
+            .join(",")
+        );
+        const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = btn.getAttribute("data-csv-filename") || "competitors.csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      });
+    });
+
+    const addCompForm = p3Workspace.querySelector("[data-p3-add-competitor-form]");
+    if (addCompForm instanceof HTMLFormElement) {
+      addCompForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const nameEl = document.getElementById("p3-comp-name");
+        const notesEl = document.getElementById("p3-comp-notes");
+        const compName = nameEl instanceof HTMLInputElement ? nameEl.value.trim().replace(/\|/g, "/") : "";
+        const compNotes = notesEl instanceof HTMLInputElement ? notesEl.value.trim().replace(/\|/g, "/") : "";
+        if (!compName || !compNotes) return;
+        const isColMatrix = addCompForm.getAttribute("data-is-col-matrix") === "true";
+
+        submitMarkdownTransform((md) => {
+          const lines = md.replace(/\r\n/g, "\n").split("\n");
+          const tblStart = lines.findIndex((ln) => ln.trim().startsWith("|"));
+          if (tblStart !== -1 && lines[tblStart + 1] && lines[tblStart + 1].includes("---")) {
+            let tblEnd = tblStart + 2;
+            while (tblEnd < lines.length && lines[tblEnd].trim().startsWith("|")) tblEnd += 1;
+            if (isColMatrix) {
+              const appendCol = (lineStr, cellText) => {
+                const trimmed = lineStr.trimEnd();
+                return trimmed.endsWith("|") ? `${trimmed} ${cellText} |` : `${trimmed} | ${cellText} |`;
+              };
+              lines[tblStart] = appendCol(lines[tblStart], compName);
+              lines[tblStart + 1] = appendCol(lines[tblStart + 1], "---");
+              for (let r = tblStart + 2; r < tblEnd; r += 1) {
+                const cellVal = r === tblStart + 2 ? compNotes : "To compare";
+                lines[r] = appendCol(lines[r], cellVal);
+              }
+              return lines.join("\n");
+            }
+            lines.splice(tblEnd, 0, `| ${compName} | ${compNotes} | Pending verification |`);
+            return lines.join("\n");
+          }
+          return appendUnderHeading(
+            md,
+            /^#{2,4}\s*Competitor/i,
+            "### Competitor Comparison Matrix",
+            `| Alternative | Summary | Notes |\n| --- | --- | --- |\n| ${compName} | ${compNotes} | Pending comparison |`
+          );
+        });
+      });
+    }
+
+    const logInterviewForm = p3Workspace.querySelector("[data-p3-log-interview-form]");
+    if (logInterviewForm instanceof HTMLFormElement) {
+      logInterviewForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const labelEl = document.getElementById("p3-int-label");
+        const sumEl = document.getElementById("p3-int-summary");
+        const label = labelEl instanceof HTMLInputElement ? labelEl.value.trim() : "";
+        const summary = sumEl instanceof HTMLTextAreaElement ? sumEl.value.trim().replace(/\n+/g, " ") : "";
+        if (!label || !summary) return;
+        submitMarkdownTransform((md) =>
+          appendUnderHeading(md, /^#{2,4}\s*Findings/i, "### Findings (Anonymized)", `- **${label}:** ${summary}`)
+        );
+      });
+    }
+
+    const saveMilestoneForm = p3Workspace.querySelector("[data-p3-save-milestone-form]");
+    if (saveMilestoneForm instanceof HTMLFormElement) {
+      saveMilestoneForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const idxInput = saveMilestoneForm.querySelector("[data-inspector-index-input]");
+        const targetInput = saveMilestoneForm.querySelector("[data-inspector-target-input]");
+        const statusInput = saveMilestoneForm.querySelector("[data-inspector-status-input]");
+        const priorityInput = saveMilestoneForm.querySelector("[data-inspector-priority-input]");
+        const targetIdx = idxInput instanceof HTMLInputElement ? Number(idxInput.value || "0") : 0;
+        const nextTarget = targetInput instanceof HTMLInputElement ? targetInput.value.trim().replace(/\|/g, "/") : "";
+        const nextStatus = statusInput instanceof HTMLSelectElement ? statusInput.value : "Planned";
+        const nextPriority = priorityInput instanceof HTMLSelectElement ? priorityInput.value : "Medium";
+
+        submitMarkdownTransform((md) => {
+          const lines = md.replace(/\r\n/g, "\n").split("\n");
+          let seen = 0;
+          for (let i = 0; i < lines.length; i += 1) {
+            const m = lines[i].match(/^(\s*[-*]\s+)\[([ xX])\](\s+.*)$/);
+            if (!m) continue;
+            if (seen === targetIdx) {
+              const mark = nextStatus === "Completed" ? "x" : " ";
+              let body = m[3];
+              if (nextTarget) {
+                body = /\|\s*Target:/i.test(body)
+                  ? body.replace(/\|\s*Target:[^|]*/i, `| Target: ${nextTarget} `)
+                  : `${body.trimEnd()} | Target: ${nextTarget}`;
+              }
+              if (nextPriority) {
+                body = /\|\s*Priority:/i.test(body)
+                  ? body.replace(/\|\s*Priority:[^|]*/i, `| Priority: ${nextPriority} `)
+                  : `${body.trimEnd()} | Priority: ${nextPriority}`;
+              }
+              lines[i] = `${m[1]}[${mark}]${body.replace(/\s+\|\s*/g, " | ").replace(/\s+$/g, "")}`;
+              break;
+            }
+            seen += 1;
+          }
+          return lines.join("\n");
+        });
+      });
+    }
+
+    p3Workspace.querySelectorAll("[data-p3-checklist-toggle]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        if (!(cb instanceof HTMLInputElement)) return;
+        const targetIdx = Number(cb.getAttribute("data-p3-checklist-toggle") || "-1");
+        if (targetIdx < 0) return;
+        const shouldCheck = cb.checked;
+        submitMarkdownTransform((md) => {
+          const lines = md.replace(/\r\n/g, "\n").split("\n");
+          let seen = 0;
+          for (let i = 0; i < lines.length; i += 1) {
+            const m = lines[i].match(/^(\s*[-*]\s+)\[([ xX])\](\s+.*)$/);
+            if (!m) continue;
+            if (seen === targetIdx) {
+              lines[i] = `${m[1]}[${shouldCheck ? "x" : " "}]${m[3]}`;
+              break;
+            }
+            seen += 1;
+          }
+          return lines.join("\n");
+        });
+      });
+    });
+
+    const addTaskForm = p3Workspace.querySelector("[data-p3-add-task-form]");
+    if (addTaskForm instanceof HTMLFormElement) {
+      addTaskForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const inputEl = document.getElementById("p3-new-task-input");
+        const taskText = inputEl instanceof HTMLInputElement ? inputEl.value.trim() : "";
+        if (!taskText) return;
+        submitMarkdownTransform((md) =>
+          appendUnderHeading(md, /^#{2,4}\s*Launch Checklist/i, "### Launch Checklist", `- [ ] ${taskText}`)
+        );
+      });
+    }
+
+    const addChannelForm = p3Workspace.querySelector("[data-p3-add-channel-form]");
+    if (addChannelForm instanceof HTMLFormElement) {
+      addChannelForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const nameEl = addChannelForm.querySelector("[data-ch-name]");
+        const actionEl = addChannelForm.querySelector("[data-ch-action]");
+        const metricEl = addChannelForm.querySelector("[data-ch-metric]");
+        const cName = nameEl instanceof HTMLInputElement ? nameEl.value.trim().replace(/\|/g, "/") : "";
+        const cAction = actionEl instanceof HTMLInputElement ? actionEl.value.trim().replace(/\|/g, "/") : "";
+        const cMetric = metricEl instanceof HTMLInputElement ? metricEl.value.trim().replace(/\|/g, "/") : "";
+        if (!cName || !cAction || !cMetric) return;
+        submitMarkdownTransform((md) =>
+          appendUnderHeading(
+            md,
+            /^#{2,4}\s*Acquisition Channels/i,
+            "### Acquisition Channels",
+            `| ${cName} | ${cAction} | ${cMetric} |`
+          )
+        );
+      });
     }
 
     // 10f. Customer Interviews subtabs

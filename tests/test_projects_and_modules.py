@@ -550,12 +550,15 @@ async def test_shared_shell_monochrome_tokens_templates_contact_and_sitemap(
     import re
     from pathlib import Path
 
-    # 1. CSS & font token hygiene: zero green-tinted darks, amber/cyan aliases, or unloaded fonts
+    # 1. CSS & font token hygiene: zero green-tinted darks or amber/cyan aliases; Phase 2 emerald + neutral zinc + Google fonts
     css_text = (Path(__file__).resolve().parent.parent / "app" / "static" / "css" / "venturelume.css").read_text(encoding="utf-8")
-    for forbidden in ("#0b110e", "#101914", "#14201a", "#192820", "--accent-amber", "--accent-cyan", "Plus Jakarta Sans"):
-        assert forbidden not in css_text
+    css_low = css_text.lower()
+    for forbidden in ("#0b110e", "#101914", "#14201a", "#192820", "--accent-amber", "--accent-cyan"):
+        assert forbidden not in css_low
+    for required_tok in ("#fafaf9", "#059669", "#10b981", "#18181b", "plus jakarta sans", "jetbrains mono", "vl-will-reveal"):
+        assert required_tok in css_low
 
-    # 2. Public SEO / legal hygiene: /contact, /sitemap.xml, updated /robots.txt, no phase asset tag
+    # 2. Public SEO / legal hygiene: /contact, /sitemap.xml, updated /robots.txt, Google Fonts CSP, Phase 2 asset tag
     contact = await client.get("/contact")
     assert contact.status_code == 200
     assert "Contact Venturelume" in contact.text
@@ -571,19 +574,30 @@ async def test_shared_shell_monochrome_tokens_templates_contact_and_sitemap(
     assert "Sitemap:" in robots.text
 
     landing = await client.get("/")
-    assert "venturelume.css?v=20261214-v2" in landing.text
+    assert "venturelume.css?v=20261214-v3" in landing.text
+    assert "fonts.googleapis.com" in landing.text
+    assert "fonts.googleapis.com" in landing.headers.get("content-security-policy", "")
+    assert "vl-prompt-halo" in landing.text
+    assert "HOW WE BUILD" in landing.text
+    assert "vl-dot-grid" in landing.text
+    assert "stays preserved cleanly" not in landing.text
     assert "phase1" not in landing.text.lower()
     assert 'name="csrf-token"' in landing.text
     assert "/contact" in landing.text
 
-    # 3. Monochrome split auth + SVG eye toggle + general email example
+    # 3. Split auth + 4-bar password strength meter + SVG eye toggle + general email example
     signin = await client.get("/auth/signin")
     assert "auth-split-grid" in signin.text
+    assert "auth-readiness-ring" in signin.text
     assert "p1-auth-wave" not in signin.text
     assert "founder@example.com" in signin.text
     assert "you@university.edu" not in signin.text
     assert "data-pw-icon-show" in signin.text
     assert "/theme" not in signin.text
+
+    signup = await client.get("/auth/signup")
+    assert "data-pw-strength-meter" in signup.text
+    assert 'data-pw-bar="4"' in signup.text
 
     # 4. Authenticated shared shell across Dashboard, Chat, Templates, Guide, Settings, and Project
     await signup_and_login_client(client, email="shell.founder@example.com")
@@ -598,6 +612,7 @@ async def test_shared_shell_monochrome_tokens_templates_contact_and_sitemap(
     assert dash.status_code == 200
     assert "data-app-shell" in dash.text
     assert "site-header" not in dash.text
+    assert "Active (1/5)" in dash.text
     assert "/templates" in dash.text
     assert "data-app-search-open" in dash.text
     assert 'action="/theme"' not in dash.text
@@ -609,6 +624,7 @@ async def test_shared_shell_monochrome_tokens_templates_contact_and_sitemap(
     workspace = await client.get(f"/projects/{project_id}?module=idea-customer")
     assert workspace.status_code == 200
     assert "data-app-shell" in workspace.text
+    assert "p3-concept-hero" in workspace.text
     assert 'id="p3-markdown-source"' not in workspace.text
     assert "data-p3-editor-cancel" in workspace.text
     assert "project_overview" not in workspace.text
@@ -617,6 +633,7 @@ async def test_shared_shell_monochrome_tokens_templates_contact_and_sitemap(
     chat_entry = await client.get("/chat", follow_redirects=True)
     assert chat_entry.status_code == 200
     assert "data-app-shell" in chat_entry.text
+    assert "/4 brief fields" in chat_entry.text
     assert "Local Fallback" in chat_entry.text or "AI Active" in chat_entry.text
     assert "not market validation" in chat_entry.text.lower()
 
@@ -652,3 +669,69 @@ async def test_shared_shell_monochrome_tokens_templates_contact_and_sitemap(
     )
     assert del_resp.status_code == 200
     assert "Template deleted" in del_resp.text
+
+
+@pytest.mark.asyncio
+async def test_phase2_module_render_and_inline_persistence(
+    client: AsyncClient,
+) -> None:
+    import html
+    import re
+
+    await signup_and_login_client(client, email="phase2.modules@example.com")
+    dash = await client.get("/dashboard")
+    proj_match = re.search(r"/projects/([0-9a-f-]{36})", dash.text)
+    assert proj_match is not None
+    project_id = proj_match.group(1)
+
+    expected_hooks = {
+        "idea-customer": ("p3-concept-hero", "Top Untested Assumptions"),
+        "market-competitors": ("p3-kpi-bar", "is-featured-col", "data-p3-export-csv", "data-p3-add-competitor-form"),
+        "business-model": ("p3-health-strip", "HOW WE BUILD", "CORE VALUE ENGINE", "WHO WE SERVE", "p3-econ-card"),
+        "validation-interviews": ("p3-exp-metric", "0 logged", "data-p3-log-interview-form"),
+        "mvp-tech-stack": ("data-p3-mvp-tabs", "is-now-col", "Core Stack:"),
+        "execution-roadmap": ("vl-dot-grid", "data-rm-zoom", "data-p3-save-milestone-form", "p3-rm-subnode"),
+        "launch-plan": ("p3-phase-stepper", "data-p3-checklist-toggle", "data-p3-add-task-form", "data-p3-add-channel-form"),
+    }
+
+    for slug, markers in expected_hooks.items():
+        resp = await client.get(f"/projects/{project_id}?module={slug}")
+        assert resp.status_code == 200
+        for m in markers:
+            assert m in resp.text, f"Missing {m} in {slug}"
+        if slug == "mvp-tech-stack":
+            assert "stripe" not in resp.text.lower()
+
+    # Exercise persistent anonymized interview logging via in-place edit (does not auto-create v2)
+    val_resp = await client.get(f"/projects/{project_id}?module=validation-interviews")
+    csrf = extract_csrf(val_resp.text)
+    mod_match = re.search(rf"/projects/{project_id}/modules/([0-9a-f-]{{36}})/edit", val_resp.text)
+    assert mod_match is not None
+    val_mod_id = mod_match.group(1)
+    ta_match = re.search(r'id="module_editor"[^>]*>([\s\S]*?)</textarea>', val_resp.text)
+    assert ta_match is not None
+    existing_md = html.unescape(ta_match.group(1))
+    updated_val_md = existing_md.strip() + "\n\n### Findings (Anonymized)\n- **Student #1 (Commuter):** Walked three floors twice before finding an outlet.\n"
+    edit_val = await client.post(
+        f"/projects/{project_id}/modules/{val_mod_id}/edit",
+        data={"csrf_token": csrf, "version_number": "1", "content_markdown": updated_val_md},
+        follow_redirects=True,
+    )
+    assert edit_val.status_code == 200
+    assert "1 logged" in edit_val.text
+    assert "v1 of 3" in edit_val.text
+    assert "Student #1 (Commuter)" in edit_val.text
+
+    # Exercise persistent roadmap milestone completion toggle (v1 preserved in place)
+    rm_resp = await client.get(f"/projects/{project_id}?module=execution-roadmap")
+    rm_mod_id = re.search(rf"/projects/{project_id}/modules/([0-9a-f-]{{36}})/edit", rm_resp.text).group(1)
+    rm_md = html.unescape(re.search(r'id="module_editor"[^>]*>([\s\S]*?)</textarea>', rm_resp.text).group(1))
+    updated_rm_md = rm_md.replace("- [ ] **1.", "- [x] **1.", 1)
+    edit_rm = await client.post(
+        f"/projects/{project_id}/modules/{rm_mod_id}/edit",
+        data={"csrf_token": csrf, "version_number": "1", "content_markdown": updated_rm_md},
+        follow_redirects=True,
+    )
+    assert edit_rm.status_code == 200
+    assert "Completed" in edit_rm.text
+    assert "v1 of 3" in edit_rm.text
