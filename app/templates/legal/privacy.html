@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy — Venturelume{% endblock %}
+{% block content %}
+<section class="container p1-legal-page" aria-labelledby="privacy-heading">
+  <article class="card p1-legal-card">
+    <span class="badge badge-mint">Privacy</span>
+    <h1 id="privacy-heading">Venturelume Privacy Overview</h1>
+    <p class="p1-settings-lead">How Venturelume handles founder workspace data in v1.</p>
+
+    <h2>1. Account &amp; Workspace Data</h2>
+    <p>
+      Venturelume stores your account email, hashed password (Argon2id), session records,
+      discovery conversations, project modules, and version history solely to operate your workspace.
+    </p>
+
+    <h2>2. Interview &amp; Validation Notes</h2>
+    <p>
+      Do not enter classmates’ or interviewees’ real names, emails, phone numbers, or student IDs into
+      notes or prompts. Use anonymized labels such as <code>Student #1</code> or <code>Commuter A</code>.
+    </p>
+
+    <h2>3. Data Export &amp; Deletion</h2>
+    <p>
+      You can export a complete copy of your account JSON or Markdown project plan at any time, or
+      permanently delete your account from <a href="/profile">Settings</a>.
+    </p>
+  </article>
+</section>
+{% endblock %}

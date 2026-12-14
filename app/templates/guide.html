@@ -1,120 +1,79 @@
 {% extends "base.html" %}
+{% from "partials/_icons.html" import icon %}
 {% block title %}Onboarding Guide — Venturelume{% endblock %}
 {% block content %}
-<div class="container p1-workspace-shell">
-  <aside class="p1-app-sidebar" aria-label="Workspace navigation">
-    <form method="post" action="/chat/new">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit" class="btn btn-primary p1-sidebar-new-btn" data-submit-loading="Starting...">
-        + New conversation
-      </button>
-    </form>
-    <nav class="p1-sidebar-nav" aria-label="Account and workspace sections">
-      <a href="/dashboard" class="p1-sidebar-link">
-        <span aria-hidden="true">⌂</span>
-        <span>Dashboard</span>
-      </a>
-      <a href="/chat" class="p1-sidebar-link">
-        <span aria-hidden="true">💬</span>
-        <span>Discovery chat</span>
-      </a>
-      <a href="/guide?reopen=1" class="p1-sidebar-link is-active" aria-current="page">
-        <span aria-hidden="true">⚑</span>
-        <span>Onboarding guide</span>
-      </a>
-      <a href="/profile" class="p1-sidebar-link">
-        <span aria-hidden="true">⚙</span>
-        <span>Settings</span>
-      </a>
-    </nav>
-  </aside>
-
-  <section class="p1-app-main guide-shell">
-    <div class="p1-guide-card">
-      <div class="p1-guide-top">
-        <span class="p1-eyebrow">WELCOME TO VENTURELUME</span>
-        <form method="post" action="/guide/complete">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <input type="hidden" name="destination" value="/dashboard">
-          <button type="submit" class="btn btn-sm" data-submit-loading="Skipping...">Skip guide</button>
-        </form>
-      </div>
-
-      <h1>Turn your ideas into startup projects</h1>
-      <p class="p1-guide-lead">
-        A calm workspace to explore, shape, and build on your technical ideas with AI — from first
-        question to a structured 14-module plan.
-      </p>
-
-      {% if email_status == "failed" %}
-        <div class="alert alert-error" role="status">
-          Verification email could not be delivered right now because transactional mail delivery is unavailable or did not accept it. You can still use your workspace immediately.
-        </div>
-      {% elif email_status == "console" %}
-        <div class="alert alert-success" role="status">
-          Local preview mode: your verification email was recorded in the local server outbox (no external inbox email sent).
-        </div>
-      {% elif email_status == "sent" %}
-        <div class="alert alert-success" role="status">
-          Verification email sent. Check your inbox for your 24-hour verification link.
-        </div>
-      {% endif %}
-
-      <div class="guide-checklist p1-guide-steps">
-        <article class="p1-guide-step">
-          <span class="p1-step-num">1</span>
-          <div>
-            <h2>Describe your idea</h2>
-            <p>
-              Tell us what you’re thinking — a course project, campus problem, or technical prototype
-              you’d like to test.
-            </p>
-          </div>
-        </article>
-        <article class="p1-guide-step">
-          <span class="p1-step-num">2</span>
-          <div>
-            <h2>Convert to project</h2>
-            <p>
-              Turn your discovery conversation into a structured project with an editable SeatScout-style
-              brief and modules.
-            </p>
-          </div>
-        </article>
-        <article class="p1-guide-step">
-          <span class="p1-step-num">3</span>
-          <div>
-            <h2>Review, refine, regenerate</h2>
-            <p>
-              Edit any current version in-place or explicitly regenerate up to three saved versions
-              when your direction changes.
-            </p>
-          </div>
-        </article>
-      </div>
-
-      <div class="p1-guide-actions">
-        <form method="post" action="/guide/complete">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <input type="hidden" name="destination" value="/chat">
-          <button type="submit" class="btn btn-primary btn-large" data-submit-loading="Opening chat...">
-            Start first chat
-          </button>
-        </form>
-        <form method="post" action="/guide/complete">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <input type="hidden" name="destination" value="/dashboard">
-          <button type="submit" class="btn btn-large" data-submit-loading="Opening...">
-            Go to Dashboard
-          </button>
-        </form>
-        <a href="/dashboard?tour=1" class="btn btn-large">Take interactive tour</a>
-      </div>
-
-      <p class="p1-guide-footnote">
-        You can reopen this guide anytime from <a href="/profile">Settings</a>.
-      </p>
+<div class="app-content-wrap">
+  <section class="card p1-guide-card" aria-labelledby="guide-heading">
+    <div class="p1-guide-top">
+      <span class="p1-eyebrow">Welcome to Venturelume</span>
+      <form method="post" action="/guide/complete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="destination" value="/dashboard">
+        <button type="submit" class="btn btn-ghost btn-sm" data-submit-loading="Skipping...">Skip to workspace</button>
+      </form>
     </div>
+
+    <h1 id="guide-heading">Turn your technical project into a testable startup plan</h1>
+    <p class="p1-guide-lead">
+      Venturelume guides you from an early class build or campus problem through seven structured planning modules where assumptions stay clearly separated from real user evidence.
+    </p>
+
+    {% if email_status == "console" %}
+      <div class="alert alert-success" role="status">
+        {{ icon('check', 16) }}
+        <span>Local preview mode: your verification link was recorded in the local server outbox.</span>
+      </div>
+    {% elif email_status == "sent" %}
+      <div class="alert alert-success" role="status">
+        {{ icon('check', 16) }}
+        <span>Verification email sent. Check your inbox for your 24-hour verification link.</span>
+      </div>
+    {% endif %}
+
+    <div class="guide-checklist" role="list">
+      <article class="p1-guide-step" role="listitem">
+        <span class="p1-step-num">01</span>
+        <h2>Start in Discovery Chat</h2>
+        <p>
+          Share an existing course project, a rough idea, or your technical skills to brainstorm real problems.
+        </p>
+      </article>
+      <article class="p1-guide-step" role="listitem">
+        <span class="p1-step-num">02</span>
+        <h2>Build your 7-module plan</h2>
+        <p>
+          Convert your conversation into an editable startup brief covering customer, market, model, MVP, roadmap, and launch.
+        </p>
+      </article>
+      <article class="p1-guide-step" role="listitem">
+        <span class="p1-step-num">03</span>
+        <h2>Test before building more</h2>
+        <p>
+          Edit any current draft in place, save up to three versions per module, and track real interviews separately from assumptions.
+        </p>
+      </article>
+    </div>
+
+    <div class="p1-guide-actions">
+      <form method="post" action="/guide/complete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="destination" value="/chat">
+        <button type="submit" class="btn btn-primary btn-large" data-submit-loading="Opening chat...">
+          Start discovery chat <span aria-hidden="true">→</span>
+        </button>
+      </form>
+      <form method="post" action="/guide/complete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="destination" value="/dashboard">
+        <button type="submit" class="btn btn-ghost" data-submit-loading="Opening...">
+          Skip to workspace
+        </button>
+      </form>
+    </div>
+
+    <p class="p1-guide-footnote">
+      You can reopen this guide anytime from <strong>Guide</strong> in the sidebar or inside <a href="/profile">Settings</a>.
+    </p>
   </section>
 </div>
 {% endblock %}

@@ -94,9 +94,19 @@ async def test_chat_adaptive_questions_draft_and_convert_guard(
     assert created_proj is not None
     assert created_proj.title == "Capstone2Startup"
     assert final_thread.stage == "converted"
-    chatbot_mod = next(m for m in created_proj.modules if m.slug == "chatbot")
-    assert "Capstone2Startup" in chatbot_mod.versions[0].content_markdown or (
-        "course projects" in chatbot_mod.versions[0].content_markdown
+    assert len(created_proj.modules) == 7
+    assert not any(m.slug == "chatbot" for m in created_proj.modules)
+    idea_mod = next(m for m in created_proj.modules if m.slug == "idea-customer")
+    assert "course projects" in idea_mod.versions[0].content_markdown.lower() or (
+        "Capstone2Startup" in idea_mod.versions[0].content_markdown
+    )
+    transcript_chunk = next(
+        (c for c in created_proj.knowledge_chunks if c.source_label == "discovery_transcript"),
+        None,
+    )
+    assert transcript_chunk is not None
+    assert "Capstone2Startup" in transcript_chunk.content_text or (
+        "course projects" in transcript_chunk.content_text
     )
 
 

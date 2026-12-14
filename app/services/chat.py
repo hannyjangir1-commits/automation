@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 from app.config import Settings
 from app.models import ChatMessage, ChatThread, Project, ProjectKnowledgeChunk, ProjectModule
-from app.security.sanitizer import sanitize_plain_text
+from app.security.sanitizer import sanitize_plain_text, strip_markdown_plain
 from app.services.ai import AIService, classify_non_substantive_input
 from app.services.projects import create_project_with_builtin_modules, get_owned_project
 from sqlalchemy import select
@@ -141,7 +141,7 @@ async def send_chat_message(
         and merged_facts.get("idea")
         and classify_non_substantive_input(merged_facts["idea"]) is None
     ):
-        thread.title = merged_facts["idea"][:80].strip()
+        thread.title = strip_markdown_plain(merged_facts["idea"], max_length=80) or "New Startup Discovery"
 
     db.add(
         ChatMessage(
@@ -213,8 +213,8 @@ def build_thread_recommendation(thread: ChatThread) -> dict[str, object]:
         return {
             "title": "Project workspace active",
             "reason": (
-                "Your conversation is linked to a project. Converting again updates the Chatbot "
-                "module and marks downstream modules for explicit review."
+                "Your conversation is linked to a project. Converting again syncs discovery "
+                "context into project memory and flags downstream modules for review."
             ),
             "ready": True,
         }
@@ -259,7 +259,7 @@ async def update_thread_facts(
                 merged.pop(key, None)
     thread.collected_facts_json = merged
     if merged.get("idea") and thread.title == "New Startup Discovery":
-        thread.title = merged["idea"][:80].strip()
+        thread.title = strip_markdown_plain(merged["idea"], max_length=80) or "New Startup Discovery"
     thread.updated_at = _utcnow()
     await db.commit()
     return await get_owned_thread(db, user_id, thread.id)
@@ -337,6 +337,7 @@ async def convert_thread_to_project(
 
     if thread.project_id:
         project = await get_owned_project(db, user_id, thread.project_id, with_modules=True)
+        # Preserve legacy chatbot modules if present; otherwise sync discovery chunk into Ask AI memory
         chatbot_mod: ProjectModule | None = next(
             (m for m in project.modules if m.slug == "chatbot"),
             None,
@@ -344,9 +345,9 @@ async def convert_thread_to_project(
         if chatbot_mod and chatbot_mod.versions:
             latest = chatbot_mod.versions[-1]
             latest.content_markdown = transcript_md
-            latest.generation_note = "Updated from Chatbot discovery thread"
+            latest.generation_note = "Updated from discovery conversation"
         for mod in project.modules:
-            if mod.slug not in {"chatbot", "startup-idea"}:
+            if mod.slug not in {"chatbot", "startup-idea", "idea-customer"}:
                 mod.is_outdated = True
         chunk_lines = [
             f"Idea: {idea_text}",
@@ -359,7 +360,7 @@ async def convert_thread_to_project(
             ProjectKnowledgeChunk(
                 project_id=project.id,
                 user_id=user_id,
-                source_label="chatbot_sync",
+                source_label="discovery_sync",
                 is_untrusted_external=False,
                 content_text="\n".join(chunk_lines),
             )
@@ -370,26 +371,37 @@ async def convert_thread_to_project(
 
     title = (
         sanitize_plain_text(custom_project_title, max_length=140)
-        or sanitize_plain_text(thread.title, max_length=80)
+        or strip_markdown_plain(thread.title, max_length=80)
         or "Student Startup Concept"
     )
-    initial_contents = {
-        "startup-idea": (
-            f"## Startup Idea\n\n**Core Concept:** {idea_text}\n\n"
-            "Synthesized from your initial Venturelume chat discovery."
-        ),
-        "problem-target-customer": (
-            f"## Problem & Target Customer\n\n"
+    initial_contents: dict[str, str] = {
+        "idea-customer": (
+            f"## Idea & Customer\n\n"
+            f"- **Core Concept:** {idea_text}\n"
             f"- **Problem:** {problem_text}\n"
-            f"- **Target Customer:** {customer_text}\n"
+            f"- **Primary Customer:** {customer_text}\n"
+            "- **Evidence Status:** Not yet interviewed (0 interviews recorded).\n"
         ),
-        "chatbot": transcript_md,
+        "mvp-tech-stack": (
+            f"## MVP & Tech Stack\n\n"
+            f"- **Pilot Goal:** Test {idea_text} with the smallest single-cohort prototype first.\n\n"
+            "### Build Now\n"
+            "- Core workflow proving value for the primary customer segment.\n\n"
+            "### Out of Scope\n"
+            "- Premature automation, paid integrations, or multi-segment scaling."
+        ),
     }
     if assumption_text:
-        initial_contents["idea-validation"] = (
-            "## Idea Validation\n\n"
-            f"- **Primary Assumption to Test:** {assumption_text}\n"
-            "- **Next Step:** Talk to 5–10 target users before building extra features."
+        initial_contents["validation-interviews"] = (
+            "## Validation & Interviews\n\n"
+            "### Experiments\n"
+            "| Hypothesis (assumption) | Method | Success criterion | Result | Decision |\n"
+            "| --- | --- | --- | --- | --- |\n"
+            f"| {assumption_text} | Interview 10–15 target users | Clear repeat pain reported unprompted | Not tested | Prepare interviews |\n\n"
+            "### Behavioral Interview Script\n"
+            "1. Tell me about the last time you ran into this problem.\n"
+            "2. What workaround did you try and how long did it take?\n"
+            "3. What made that experience frustrating?"
         )
     summary_parts = [f"Problem: {problem_text}", f"Target Customer: {customer_text}"]
     if assumption_text:
@@ -398,13 +410,25 @@ async def convert_thread_to_project(
         db,
         user_id=user_id,
         title=title,
-        one_liner=idea_text[:280],
+        one_liner=strip_markdown_plain(idea_text, max_length=280),
         summary="\n".join(summary_parts),
         initial_module_contents=initial_contents,
+    )
+    # Persist transcript in project knowledge memory for Ask AI contextual drawer (no Chatbot module)
+    db.add(
+        ProjectKnowledgeChunk(
+            project_id=project.id,
+            user_id=user_id,
+            source_label="discovery_transcript",
+            is_untrusted_external=False,
+            content_text=strip_markdown_plain(transcript_md, max_length=2400),
+        )
     )
     thread.project_id = project.id
     thread.stage = "converted"
     await db.commit()
+    project = await get_owned_project(db, user_id, project.id, with_modules=True)
+    await db.refresh(project, attribute_names=["knowledge_chunks"])
     return (
         True,
         project,

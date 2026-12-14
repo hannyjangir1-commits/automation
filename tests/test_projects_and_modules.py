@@ -52,7 +52,7 @@ async def test_project_limits_pinning_duplicate_archive_and_delete(
     other = await _make_user(db_session, test_settings, "other@uni.edu")
 
     p1 = await create_project_with_builtin_modules(db_session, user_id=user.id, title="Alpha")
-    assert len(p1.modules) == len(BUILTIN_MODULE_DEFINITIONS) == 14
+    assert len(p1.modules) == len(BUILTIN_MODULE_DEFINITIONS) == 7
 
     # Authorization isolation: other user cannot access p1
     with pytest.raises(ProjectRuleError):
@@ -118,8 +118,8 @@ async def test_module_versioning_outdated_and_custom_modules(
         title="CampusBot",
         one_liner="Helps CS students convert term repos into startups.",
     )
-    idea_mod = next(m for m in proj.modules if m.slug == "startup-idea")
-    mvp_mod = next(m for m in proj.modules if m.slug == "mvp-scope")
+    idea_mod = next(m for m in proj.modules if m.slug == "idea-customer")
+    mvp_mod = next(m for m in proj.modules if m.slug == "mvp-tech-stack")
 
     # Manual edit does not create a new version, and marks downstream modules outdated
     edited = await edit_module_in_place(
@@ -128,7 +128,7 @@ async def test_module_versioning_outdated_and_custom_modules(
         project_id=proj.id,
         module_id=idea_mod.id,
         target_version_number=1,
-        new_content="## Startup Idea\n\nUpdated core concept for student startups.",
+        new_content="## Idea & Customer\n\nUpdated core concept for student startups.",
     )
     assert len(edited.versions) == 1
     refreshed = await get_owned_project(db_session, user.id, proj.id, with_modules=True)
@@ -254,55 +254,73 @@ async def test_seeded_seatscout_preserves_existing_accounts_and_avoids_fake_evid
     seatscout = await ensure_sample_project_for_user(db_session, fresh_user.id)
     assert seatscout is not None
     assert seatscout.title == "SeatScout"
-    assert len(seatscout.modules) == 14
+    assert len(seatscout.modules) == 7
 
-    interviews_mod = next(m for m in seatscout.modules if m.slug == "customer-interviews")
-    validation_mod = next(m for m in seatscout.modules if m.slug == "idea-validation")
-    idea_mod = next(m for m in seatscout.modules if m.slug == "startup-idea")
+    validation_mod = next(m for m in seatscout.modules if m.slug == "validation-interviews")
+    idea_mod = next(m for m in seatscout.modules if m.slug == "idea-customer")
     assert "illustrative assumption" in idea_mod.versions[0].content_markdown.lower()
-    assert "## findings" not in interviews_mod.versions[0].content_markdown.lower()
+    assert "## findings" not in validation_mod.versions[0].content_markdown.lower()
     assert "Not tested" in validation_mod.versions[0].content_markdown
     assert "Passed" not in validation_mod.versions[0].content_markdown
 
 
 @pytest.mark.asyncio
-async def test_p3_all_14_modules_full_doc_compare_regen_cap_export_and_ownership(
+async def test_p3_all_7_modules_blueprint_ask_ai_compare_regen_export_and_ownership(
     client: AsyncClient,
 ) -> None:
+    import html as py_html
     import json as py_json
     import re
 
     await signup_and_login_client(client, email="p3.founder@uni.edu")
     dash = await client.get("/dashboard")
     assert dash.status_code == 200
+    assert "p2-card-quick-actions" not in dash.text
+    assert "/7 core modules" in dash.text
     proj_match = re.search(r"/projects/([0-9a-f-]{36})", dash.text)
     assert proj_match is not None
     project_id = proj_match.group(1)
 
-    # All 14 built-in module routes render cleanly with structured headings & zero findings
-    import html as py_html
-
+    # All 7 core workflow module routes render cleanly with Preview default and Ask AI drawer
     for slug, expected_title in BUILTIN_MODULE_DEFINITIONS:
         resp = await client.get(f"/projects/{project_id}?module={slug}")
         assert resp.status_code == 200, f"Module {slug} failed to render"
         assert expected_title in py_html.unescape(resp.text)
 
-    # Customer interviews seeded empty state (no fabricated findings)
-    int_resp = await client.get(f"/projects/{project_id}?module=customer-interviews")
+    # Validation & Interviews seeded empty state (0 logged, no fabricated findings)
+    int_resp = await client.get(f"/projects/{project_id}?module=validation-interviews")
     assert "No interviews recorded yet." in int_resp.text
+    assert "0 logged" in int_resp.text
 
-    # Full Document route renders all 14 modules together
+    # MVP & Tech Stack tabs and Execution Roadmap interactive graph + inspector
+    mvp_resp = await client.get(f"/projects/{project_id}?module=mvp-tech-stack")
+    assert "MVP Scope" in mvp_resp.text and "Tech Architecture" in mvp_resp.text
+    road_resp = await client.get(f"/projects/{project_id}?module=execution-roadmap")
+    assert "Graph View" in road_resp.text and "Timeline View" in road_resp.text
+    assert "data-roadmap-node" in road_resp.text and "data-roadmap-inspector" in road_resp.text
+    launch_resp = await client.get(f"/projects/{project_id}?module=launch-plan")
+    assert "Phase 1" in launch_resp.text and "Acquisition Channels" in launch_resp.text
+
+    # Derived Executive Blueprint route (read-only executive summary, not editable module)
+    bp_resp = await client.get(f"/projects/{project_id}?module=blueprint")
+    assert bp_resp.status_code == 200
+    assert "Derived Executive Summary" in bp_resp.text
+    assert "7 Core Modules" in bp_resp.text
+
+    # Full Document route renders all 7 modules together cleanly
     full_resp = await client.get(f"/projects/{project_id}?module=full-document")
     assert full_resp.status_code == 200
     assert "Complete Project Document" in full_resp.text
     assert "Full Startup Plan" in full_resp.text
 
-    # Find startup-idea module ID from edit form and verify clean initial hidden states + unified next action
-    idea_page = await client.get(f"/projects/{project_id}?module=startup-idea")
+    # Find idea-customer module ID, check Preview-default & clean initial hidden states + deduped privacy
+    idea_page = await client.get(f"/projects/{project_id}?module=idea-customer")
+    assert 'id="p3-editor-section" data-p3-mode-panel="edit" hidden' in idea_page.text
+    assert "data-module-chat" in idea_page.text
+    assert "Privacy &amp; anonymization advice: Privacy &amp; anonymization reminder:" not in idea_page.text
     assert 'data-p3-dirty-badge hidden' in idea_page.text
     assert 'data-chat-error-box hidden role="alert"' in idea_page.text
     assert "Conduct first 15 customer interviews" in idea_page.text
-    assert "Prepare customer interviews" in idea_page.text
     assert "illustrative assumption" in idea_page.text.lower()
     mod_match = re.search(rf"/projects/{project_id}/modules/([0-9a-f-]{{36}})/edit", idea_page.text)
     assert mod_match is not None
@@ -318,7 +336,7 @@ async def test_p3_all_14_modules_full_doc_compare_regen_cap_export_and_ownership
     assert empty_edit.status_code == 200
     assert "cannot be empty" in empty_edit.text.lower()
 
-    # Regenerate to v2 and v3; 4th stays on startup-idea and shows max-version error
+    # Regenerate to v2 and v3; 4th stays on idea-customer and shows max-version error
     regen2 = await client.post(
         f"/projects/{project_id}/modules/{idea_mod_id}/regenerate",
         data={"csrf_token": csrf, "custom_instruction": "Clarify library quiet-seat focus."},
@@ -342,10 +360,10 @@ async def test_p3_all_14_modules_full_doc_compare_regen_cap_export_and_ownership
     )
     assert regen4.status_code == 200
     assert "Maximum 3 versions reached" in regen4.text
-    assert "Startup Idea" in regen4.text
+    assert "Idea &amp; Customer" in regen4.text or "Idea & Customer" in regen4.text
 
     # Version compare view renders v1 vs v2 diff cleanly & selecting v1 is read-only
-    cmp_resp = await client.get(f"/projects/{project_id}?module=startup-idea&compare_a=1&compare_b=2")
+    cmp_resp = await client.get(f"/projects/{project_id}?module=idea-customer&compare_a=1&compare_b=2")
     assert cmp_resp.status_code == 200
     assert "Compare Module Versions" in cmp_resp.text
 
@@ -370,7 +388,7 @@ async def test_p3_all_14_modules_full_doc_compare_regen_cap_export_and_ownership
     assert edit_old_v1.status_code == 200
     assert "read-only" in edit_old_v1.text.lower()
 
-    # Manual edit on latest v3 marks downstream mvp-scope stale/outdated
+    # Manual edit on latest v3 marks downstream mvp-tech-stack stale/outdated
     await client.post(
         f"/projects/{project_id}/modules/{idea_mod_id}/version/3",
         data={"csrf_token": csrf},
@@ -380,14 +398,22 @@ async def test_p3_all_14_modules_full_doc_compare_regen_cap_export_and_ownership
         data={
             "csrf_token": csrf,
             "version_number": "3",
-            "content_markdown": "## Startup Idea\n\n- **Focus:** Updated v3 library pilot brief.",
+            "content_markdown": "## Idea & Customer\n\n- **Focus:** Updated v3 library pilot brief.",
         },
     )
-    stale_check = await client.get(f"/projects/{project_id}?module=mvp-scope")
+    stale_check = await client.get(f"/projects/{project_id}?module=mvp-tech-stack")
     assert "Outdated" in py_html.unescape(stale_check.text)
     assert "data-p3-search-text" in stale_check.text
 
-    # Custom text-only module route flow (create -> rename -> delete)
+    # Optional Financial Planning preset + Custom text-only module creation
+    fin_create = await client.post(
+        f"/projects/{project_id}/modules/custom",
+        data={"csrf_token": csrf, "preset": "financial-planning", "title": "", "prompt_instruction": ""},
+        follow_redirects=True,
+    )
+    assert fin_create.status_code == 200
+    assert "Financial Planning" in fin_create.text
+
     custom_create = await client.post(
         f"/projects/{project_id}/modules/custom",
         data={
@@ -401,11 +427,12 @@ async def test_p3_all_14_modules_full_doc_compare_regen_cap_export_and_ownership
     assert custom_create.status_code == 200
     assert "Library Approval Notes" in custom_create.text
 
-    # Export JSON and Markdown include dates, open assumptions, and module contents
+    # Export JSON and Markdown include dates, open assumptions, blueprint summary, and module contents
     exp_json = await client.get(f"/projects/{project_id}/export?fmt=json")
     assert exp_json.status_code == 200
     payload = py_json.loads(exp_json.text)
     assert "exported_at" in payload and "updated_at" in payload
+    assert "blueprint_summary" in payload
     assert "open_assumptions" in payload and len(payload["open_assumptions"]) >= 1
     assert "sources" in payload
 
@@ -420,3 +447,208 @@ async def test_p3_all_14_modules_full_doc_compare_regen_cap_export_and_ownership
     stolen = await client.get(f"/projects/{project_id}", follow_redirects=True)
     assert stolen.status_code == 200
     assert "Project not found" in stolen.text
+
+
+@pytest.mark.asyncio
+async def test_legacy_14_module_project_compatibility_and_lossless_export(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_settings: Settings,
+) -> None:
+    import json as py_json
+
+    from app.models import LEGACY_MODULE_DEFINITIONS, ModuleVersion, Project, ProjectModule
+    from app.security.sanitizer import strip_markdown_plain
+
+    # Verify strip_markdown_plain avoids leaked Markdown ** and mid-word slicing
+    cleaned = strip_markdown_plain("**Campus Pilot:** **Students need quiet seats", max_length=28)
+    assert "**" not in cleaned
+    assert not cleaned.endswith("stu...") and not cleaned.endswith("stude...")
+
+    await signup_and_login_client(client, email="legacy.founder@uni.edu")
+    from app.models import User as UserModel
+    from sqlalchemy import select
+
+    user = (
+        await db_session.execute(select(UserModel).where(UserModel.email == "legacy.founder@uni.edu"))
+    ).scalar_one()
+
+    legacy_proj = Project(
+        user_id=user.id,
+        title="Legacy14Plan",
+        one_liner="Pre-overhaul 14-module workspace preserved losslessly.",
+        status="working",
+    )
+    db_session.add(legacy_proj)
+    await db_session.flush()
+
+    for idx, (slug, title) in enumerate(LEGACY_MODULE_DEFINITIONS, start=1):
+        mod = ProjectModule(
+            project_id=legacy_proj.id,
+            user_id=user.id,
+            slug=slug,
+            title=title,
+            is_custom=False,
+            sort_order=idx,
+            current_version_number=2 if slug == "startup-idea" else 1,
+        )
+        db_session.add(mod)
+        await db_session.flush()
+        db_session.add(
+            ModuleVersion(
+                module_id=mod.id,
+                user_id=user.id,
+                version_number=1,
+                content_markdown=f"## {title}\n\n- **Preserved v1:** Historical {slug} data.",
+            )
+        )
+        if slug == "startup-idea":
+            db_session.add(
+                ModuleVersion(
+                    module_id=mod.id,
+                    user_id=user.id,
+                    version_number=2,
+                    content_markdown="## Startup Idea\n\n- **Preserved v2:** Updated concept kept intact.",
+                )
+            )
+    await db_session.commit()
+
+    # Requesting new canonical slug ?module=idea-customer resolves to legacy startup-idea with paired link
+    idea_view = await client.get(f"/projects/{legacy_proj.id}?module=idea-customer")
+    assert idea_view.status_code == 200
+    assert "Preserved v2" in idea_view.text
+    assert "Problem &amp; Target Customer" in idea_view.text or "Problem & Target Customer" in idea_view.text
+    assert "Legacy Archive" in idea_view.text
+
+    # Removed legacy modules remain accessible read-write/readable in Legacy Archive (no data loss)
+    chatbot_view = await client.get(f"/projects/{legacy_proj.id}?module=chatbot")
+    assert chatbot_view.status_code == 200
+    assert "Historical chatbot data" in chatbot_view.text
+    assert "Discovery Summary (Legacy)" in chatbot_view.text
+    assert "Editing this foundational module manually flags downstream modules outdated" not in chatbot_view.text
+
+    bp_legacy_view = await client.get(f"/projects/{legacy_proj.id}?module=startup-blueprint")
+    assert bp_legacy_view.status_code == 200
+    assert "Historical startup-blueprint data" in bp_legacy_view.text
+
+    # Dashboard shows 7/7 core progress & JSON export preserves all 14 legacy modules + versions
+    dash = await client.get("/dashboard")
+    assert "7/7 core modules" in dash.text
+
+    exp = await client.get(f"/projects/{legacy_proj.id}/export?fmt=json")
+    assert exp.status_code == 200
+    data = py_json.loads(exp.text)
+    assert len(data["modules"]) == 14
+    startup_exp = next(m for m in data["modules"] if m["slug"] == "startup-idea")
+    assert len(startup_exp["versions"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_shared_shell_monochrome_tokens_templates_contact_and_sitemap(
+    client: AsyncClient,
+) -> None:
+    import re
+    from pathlib import Path
+
+    # 1. CSS & font token hygiene: zero green-tinted darks, amber/cyan aliases, or unloaded fonts
+    css_text = (Path(__file__).resolve().parent.parent / "app" / "static" / "css" / "venturelume.css").read_text(encoding="utf-8")
+    for forbidden in ("#0b110e", "#101914", "#14201a", "#192820", "--accent-amber", "--accent-cyan", "Plus Jakarta Sans"):
+        assert forbidden not in css_text
+
+    # 2. Public SEO / legal hygiene: /contact, /sitemap.xml, updated /robots.txt, no phase asset tag
+    contact = await client.get("/contact")
+    assert contact.status_code == 200
+    assert "Contact Venturelume" in contact.text
+
+    sitemap = await client.get("/sitemap.xml")
+    assert sitemap.status_code == 200
+    assert "<urlset" in sitemap.text
+    assert "/contact</loc>" in sitemap.text
+    assert "/dashboard" not in sitemap.text
+
+    robots = await client.get("/robots.txt")
+    assert "Disallow: /templates" in robots.text
+    assert "Sitemap:" in robots.text
+
+    landing = await client.get("/")
+    assert "venturelume.css?v=20261214-v2" in landing.text
+    assert "phase1" not in landing.text.lower()
+    assert 'name="csrf-token"' in landing.text
+    assert "/contact" in landing.text
+
+    # 3. Monochrome split auth + SVG eye toggle + general email example
+    signin = await client.get("/auth/signin")
+    assert "auth-split-grid" in signin.text
+    assert "p1-auth-wave" not in signin.text
+    assert "founder@example.com" in signin.text
+    assert "you@university.edu" not in signin.text
+    assert "data-pw-icon-show" in signin.text
+    assert "/theme" not in signin.text
+
+    # 4. Authenticated shared shell across Dashboard, Chat, Templates, Guide, Settings, and Project
+    await signup_and_login_client(client, email="shell.founder@example.com")
+
+    guide = await client.get("/guide?reopen=1")
+    assert guide.status_code == 200
+    assert "SeatScout-style" not in guide.text
+    assert "Skip to workspace" in guide.text
+    assert "Start discovery chat" in guide.text
+
+    dash = await client.get("/dashboard")
+    assert dash.status_code == 200
+    assert "data-app-shell" in dash.text
+    assert "site-header" not in dash.text
+    assert "/templates" in dash.text
+    assert "data-app-search-open" in dash.text
+    assert 'action="/theme"' not in dash.text
+
+    proj_match = re.search(r"/projects/([0-9a-f-]{36})", dash.text)
+    assert proj_match is not None
+    project_id = proj_match.group(1)
+
+    workspace = await client.get(f"/projects/{project_id}?module=idea-customer")
+    assert workspace.status_code == 200
+    assert "data-app-shell" in workspace.text
+    assert 'id="p3-markdown-source"' not in workspace.text
+    assert "data-p3-editor-cancel" in workspace.text
+    assert "project_overview" not in workspace.text
+    assert "Prior chunks" not in workspace.text
+
+    chat_entry = await client.get("/chat", follow_redirects=True)
+    assert chat_entry.status_code == 200
+    assert "data-app-shell" in chat_entry.text
+    assert "Local Fallback" in chat_entry.text or "AI Active" in chat_entry.text
+    assert "not market validation" in chat_entry.text.lower()
+
+    profile = await client.get("/profile")
+    assert profile.status_code == 200
+    assert "data-app-shell" in profile.text
+    assert "p1-theme-preview-box" in profile.text
+    assert "Danger Zone" in profile.text
+
+    # 5. Working /templates route: create a custom template, view it on /templates, and delete with confirmation
+    csrf = extract_csrf(dash.text)
+    await client.post(
+        f"/projects/{project_id}/modules/custom",
+        data={
+            "csrf_token": csrf,
+            "title": "Lab Mentor Outreach",
+            "prompt_instruction": "Draft 3 outreach prompts for campus lab coordinators.",
+            "save_as_template": "true",
+        },
+        follow_redirects=True,
+    )
+    tmpl_page = await client.get("/templates")
+    assert tmpl_page.status_code == 200
+    assert "Financial Planning" in tmpl_page.text
+    assert "Lab Mentor Outreach" in tmpl_page.text
+
+    del_match = re.search(r"/templates/([0-9a-f-]{36})/delete", tmpl_page.text)
+    assert del_match is not None
+    del_resp = await client.post(
+        f"/templates/{del_match.group(1)}/delete",
+        data={"csrf_token": csrf, "confirm_delete": "yes"},
+        follow_redirects=True,
+    )
+    assert del_resp.status_code == 200
+    assert "Template deleted" in del_resp.text

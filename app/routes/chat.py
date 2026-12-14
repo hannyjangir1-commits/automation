@@ -27,7 +27,7 @@ from app.services.chat import (
     send_chat_message,
     update_thread_facts,
 )
-from app.services.projects import ProjectRuleError
+from app.services.projects import ProjectRuleError, load_shell_navigation
 
 router = APIRouter(prefix="/chat")
 
@@ -83,7 +83,13 @@ async def chat_view(
         )
 
     threads = await list_user_threads(db, user.id)
+    shell_nav = await load_shell_navigation(db, user.id)
     recommendation = build_thread_recommendation(thread)
+    ai_live_configured = bool(
+        settings.gemini_api_key.get_secret_value()
+        or settings.hf_api_key.get_secret_value()
+        or settings.deepseek_api_key.get_secret_value()
+    )
     return templates.TemplateResponse(
         request,
         "chat.html",
@@ -93,7 +99,9 @@ async def chat_view(
             user,
             thread=thread,
             threads=threads,
+            shell_nav=shell_nav,
             recommendation=recommendation,
+            ai_live_configured=ai_live_configured,
             notice=notice,
             error=error,
         ),

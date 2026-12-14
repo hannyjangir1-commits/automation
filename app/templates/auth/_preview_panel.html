@@ -1,38 +1,31 @@
-<aside class="auth-preview-col" aria-label="Fictional campus study-space finder workspace preview">
-  <div class="auth-pine-backdrop" aria-hidden="true"></div>
+{% from "partials/_icons.html" import icon %}
+<aside class="auth-preview-col" aria-label="Sample startup workspace preview">
   <div class="auth-preview-card">
     <div class="auth-preview-rail" aria-hidden="true">
       <div class="auth-rail-brand">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none">
-          <path d="M12 2L14 10L22 12L14 14L12 22L10 14L2 12L10 10L12 2Z" fill="#e6dcc6"/>
-        </svg>
-        <span>Venturelume</span>
+        {{ icon('folder', 15) }}
+        <span>SeatScout</span>
       </div>
       <ul>
-        <li class="is-active">Idea brief</li>
-        <li>Evidence</li>
-        <li>MVP scope</li>
-        <li>Roadmap</li>
+        <li class="is-active">01 Idea &amp; Customer</li>
+        <li>02 Market &amp; Competitors</li>
+        <li>03 Business Model</li>
+        <li>04 Validation</li>
+        <li>05 MVP &amp; Tech Stack</li>
+        <li>06 Roadmap</li>
+        <li>07 Launch Plan</li>
       </ul>
     </div>
 
     <div class="auth-preview-body">
-      <div class="auth-preview-crumb">← Fictional sample brief</div>
-      <h2>Campus Study-Space Finder</h2>
-      <p class="auth-preview-sub">Student campus tool · Fictional workspace example</p>
-
-      <div class="auth-preview-tabs" aria-hidden="true">
-        <span class="is-active">Brief</span>
-        <span>Evidence</span>
-        <span>MVP</span>
-        <span>Next steps</span>
-      </div>
+      <div class="auth-preview-crumb">Sample Workspace · 7 Modules</div>
+      <h2>Campus Library Seat Finder</h2>
+      <p class="auth-preview-sub">Illustrative student founder plan · No fabricated metrics</p>
 
       <div class="auth-preview-summary">
-        <strong>Example summary</strong>
+        <strong>Problem &amp; Concept</strong>
         <p>
-          Fictional example: a real-time campus tool helping students locate open library desks,
-          quiet zones, and power-outlet seats between classes.
+          Help students locate quiet desks with power outlets across busy campus libraries using lightweight QR table check-ins.
         </p>
       </div>
 
@@ -40,14 +33,14 @@
         <div>
           <h3>Assumptions to test</h3>
           <ul class="auth-preview-checks">
-            <li>Busy weeks may cause wasted trips between full buildings</li>
-            <li>Live floor status could beat static room calendars</li>
-            <li>2-second table check-in tested before hardware sensors</li>
+            <li>Students waste trips walking between full floors</li>
+            <li>2-second QR check-in tested before sensors</li>
+            <li>Pilot starts in one library cohort first</li>
           </ul>
         </div>
         <div>
-          <h3>Sample pilot cadence</h3>
-          <p class="auth-preview-note">Fictional 4-week milestone plan</p>
+          <h3>Sample 4-week cadence</h3>
+          <p class="auth-preview-note">Target build &amp; interview checkpoints</p>
           <div class="auth-pilot-bars" aria-hidden="true">
             <div><span style="height:36%;"></span><small>W1</small></div>
             <div><span style="height:54%;"></span><small>W2</small></div>

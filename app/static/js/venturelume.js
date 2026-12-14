@@ -66,6 +66,103 @@
     form.addEventListener("submit", clearPendingIdeaAndDrafts);
   });
 
+  // Shared App Shell: collapsible sidebar, mobile drawer, Ctrl/Cmd+K quick search, templates form
+  const appShell = document.querySelector("[data-app-shell]");
+  if (appShell instanceof HTMLElement) {
+    const sidebarToggle = appShell.querySelector("[data-app-sidebar-toggle]");
+    const mobileToggles = Array.from(document.querySelectorAll("[data-app-mobile-toggle]"));
+    const mobileBackdrop = appShell.querySelector("[data-app-mobile-backdrop]");
+    const SIDEBAR_KEY = "venturelume_sidebar_collapsed";
+
+    try {
+      if (window.localStorage.getItem(SIDEBAR_KEY) === "1" && window.innerWidth > 860) {
+        appShell.classList.add("is-sidebar-collapsed");
+        if (sidebarToggle) sidebarToggle.setAttribute("aria-expanded", "false");
+      }
+    } catch (_err) {
+      // Ignore storage errors
+    }
+
+    if (sidebarToggle) {
+      sidebarToggle.addEventListener("click", () => {
+        const collapsed = appShell.classList.toggle("is-sidebar-collapsed");
+        sidebarToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        try {
+          window.localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
+        } catch (_err) {
+          // Ignore storage errors
+        }
+      });
+    }
+
+    const setMobileNav = (open) => {
+      appShell.classList.toggle("is-mobile-nav-open", open);
+      if (mobileBackdrop instanceof HTMLElement) mobileBackdrop.hidden = !open;
+    };
+    mobileToggles.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setMobileNav(!appShell.classList.contains("is-mobile-nav-open"));
+      });
+    });
+    if (mobileBackdrop) {
+      mobileBackdrop.addEventListener("click", () => setMobileNav(false));
+    }
+
+    const searchDialog = document.getElementById("app-search-dialog");
+    const searchInput = document.querySelector("[data-app-search-input]");
+    const searchRows = Array.from(document.querySelectorAll("[data-search-row]"));
+    const kbdHint = document.querySelector("[data-app-shortcut-kbd]");
+    if (kbdHint && /Mac|iPhone|iPad/i.test(navigator.platform || "")) {
+      kbdHint.textContent = "⌘K";
+    }
+    const toggleSearchModal = (open) => {
+      if (!(searchDialog instanceof HTMLElement)) return;
+      searchDialog.hidden = !open;
+      if (open && searchInput instanceof HTMLInputElement) {
+        searchInput.value = "";
+        searchRows.forEach((r) => {
+          r.hidden = false;
+        });
+        searchInput.focus();
+      }
+    };
+    document.querySelectorAll("[data-app-search-open]").forEach((btn) => {
+      btn.addEventListener("click", () => toggleSearchModal(true));
+    });
+    document.querySelectorAll("[data-app-search-close]").forEach((btn) => {
+      btn.addEventListener("click", () => toggleSearchModal(false));
+    });
+    if (searchInput instanceof HTMLInputElement) {
+      searchInput.addEventListener("input", () => {
+        const q = searchInput.value.trim().toLowerCase();
+        searchRows.forEach((row) => {
+          const text = (row.getAttribute("data-search-label") || "").toLowerCase();
+          row.hidden = Boolean(q) && !text.includes(q);
+        });
+      });
+    }
+    document.addEventListener("keydown", (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        toggleSearchModal(Boolean(searchDialog && searchDialog.hidden));
+      } else if (event.key === "Escape") {
+        if (searchDialog && !searchDialog.hidden) toggleSearchModal(false);
+        if (appShell.classList.contains("is-mobile-nav-open")) setMobileNav(false);
+      }
+    });
+  }
+
+  document.querySelectorAll("[data-preset-apply-form]").forEach((form) => {
+    const sel = form.querySelector("[data-preset-target-select]");
+    if (sel instanceof HTMLSelectElement) {
+      const syncAction = () => {
+        if (sel.value) form.setAttribute("action", sel.value);
+      };
+      sel.addEventListener("change", syncAction);
+      form.addEventListener("submit", syncAction);
+    }
+  });
+
   // 1. Scroll-reveal animations (preserved for existing pages)
   const reveals = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window && reveals.length > 0) {
@@ -144,12 +241,27 @@
     });
   }
 
-  // 5. P1 Landing idea persistence + example chips + workspace preview tabs
+  // 5. Landing idea persistence, auto-expanding composer, example chips, and interactive preview
+  const isTextInputControl = (el) =>
+    el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+
+  const autoResizeTextarea = (el) => {
+    if (!(el instanceof HTMLTextAreaElement)) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(220, Math.max(64, el.scrollHeight))}px`;
+  };
+
+  document.querySelectorAll("[data-autogrow-textarea='true']").forEach((el) => {
+    autoResizeTextarea(el);
+    el.addEventListener("input", () => autoResizeTextarea(el));
+  });
+
   const landingIdeaInput = document.querySelector("[data-landing-idea-input='true']");
-  if (landingIdeaInput instanceof HTMLInputElement) {
+  if (isTextInputControl(landingIdeaInput)) {
     const savedLandingIdea = readPendingIdea();
     if (savedLandingIdea && !landingIdeaInput.value.trim()) {
       landingIdeaInput.value = savedLandingIdea;
+      autoResizeTextarea(landingIdeaInput);
     }
     landingIdeaInput.addEventListener("input", () => {
       writePendingIdea(landingIdeaInput.value);
@@ -158,7 +270,7 @@
 
   document.querySelectorAll("[data-save-landing-idea='true']").forEach((el) => {
     el.addEventListener("click", () => {
-      if (landingIdeaInput instanceof HTMLInputElement) {
+      if (isTextInputControl(landingIdeaInput)) {
         writePendingIdea(landingIdeaInput.value);
       }
     });
@@ -180,39 +292,95 @@
   if (exampleButtons.length) {
     const examples = {
       seatscout: {
-        promptValue: "A campus library seat finder that helps students spot open quiet seats.",
+        promptValue: "SeatScout — a campus library seat finder helping students spot quiet powered desks.",
         title: "SeatScout",
-        subtitle: "A library seat finder for students on campus.",
-        badge: "Example project",
+        subtitle: "Campus library seat finder helping students spot quiet powered desks.",
+        badge: "Library example",
         custTitle: "Regular library users",
-        custBody: "Students who frequently study at the library and want to quickly find an available seat.",
+        custBody: "Students who frequently study on campus and want to quickly locate an available quiet or powered desk.",
         mvpTitle: "One library, QR check-ins",
-        mvpBody: "A simple web app for one library, where students check in with a QR code to indicate seat usage and availability.",
+        mvpBody: "A lightweight web board for one campus library where students check in via QR cards without physical sensors.",
         actTitle: "Interview 15 students",
-        actBody: "Talk to 15 library users to understand their seat-finding habits, pain points, and interest in using SeatScout.",
+        actBody: "Talk to 15 library regulars about past seat-finding friction before building check-in workflows.",
         assumptions: [
-          "~300 daily library users",
-          ">=60% check-in adoption target",
-          ">=70% usefulness criterion",
+          "~300 daily library users (illustrative)",
+          ">=60% check-in freshness target",
+          "0 physical sensors required",
         ],
+        wsChatUser: "I want to build SeatScout—a campus library seat finder so students don’t walk across campus for full rooms.",
+        wsChatAi: "Clear starting point. Which campus library would you pilot first, and how would students check seat availability without hardware sensors?",
+        wsMarketBeachhead: "Main campus engineering library",
+        wsMarketAlt: "Group chats & manual floor loops",
+        wsModelBuild: "Lightweight web app + QR desk tags",
+        wsModelValue: "Live open-seat visibility before walking",
+        wsModelServe: "Daily library regulars & study groups",
+        wsValE1Title: "Interview 15 library users",
+        wsMvpNow: ["One target library pilot", "QR seat availability reports", "Quiet & power-outlet filters"],
+        wsRoadmapM2: "Launch 2-week single-library QR trial",
+        wsLaunchP2: "Focused single-library QR rollout",
       },
-      skills: {
-        promptValue: "I know Python and FastAPI—help me turn a campus problem into a startup idea.",
-        title: "SeatScout (from Python & FastAPI skills)",
-        subtitle: "Matching student web-app skills to a campus library seat finder.",
-        badge: "Skill-to-idea example",
-        custTitle: "Commuter & exam-week students",
-        custBody: "Students with 60-minute gaps between classes looking for quiet desks with power outlets.",
-        mvpTitle: "FastAPI web app + QR floor status",
-        mvpBody: "Lightweight server-rendered status board for one campus library without hardware sensors.",
-        actTitle: "Run 10–15 user interviews",
-        actBody: "Ask students how they currently find study spots before writing the QR check-in flow.",
+      labqueue: {
+        promptValue: "LabQueue — a dev & campus hardware lab queue tool for shared GPUs, lab rigs, and TA office hours.",
+        title: "LabQueue",
+        subtitle: "Developer and campus lab queue workflow for shared machines and TA help.",
+        badge: "DevTool example",
+        custTitle: "Engineering labs & TAs",
+        custBody: "CS and hardware teams coordinating limited GPU nodes, oscilloscope benches, and debugging office hours.",
+        mvpTitle: "Single-course ticket & rig queue",
+        mvpBody: "Lightweight Python queue board tracking machine occupancy, active branch owner, and office-hour wait order.",
+        actTitle: "Interview 10 lab TAs & students",
+        actBody: "Compare ad-hoc Discord threads against real bench bottlenecks in one programming or robotics course.",
         assumptions: [
-          "1 pilot library floor",
-          "Free-tier hosting ($0/mo target)",
-          "Manual QR reports tested first",
+          "1 pilot lab course (~60 students)",
+          "<2 min setup per bench",
+          "Past bottlenecks untested",
         ],
+        wsChatUser: "I want to build LabQueue so engineering students and TAs stop fighting over shared GPU rigs and lab benches.",
+        wsChatAi: "Practical pain point. Which single lab course or cluster faces the longest wait times right now, and how do teams coordinate turns today?",
+        wsMarketBeachhead: "Upper-division robotics & ML lab course",
+        wsMarketAlt: "Pinned spreadsheets & Slack messages",
+        wsModelBuild: "FastAPI web queue + CLI check-in token",
+        wsModelValue: "Fair queue order & clear machine status",
+        wsModelServe: "Student lab cohorts & course TAs",
+        wsValE1Title: "Interview 10 lab TAs and students",
+        wsMvpNow: ["Single lab bench queue board", "Turn timeout & Slack reminder", "Active session owner tag"],
+        wsRoadmapM2: "Pilot LabQueue across 1 course lab section",
+        wsLaunchP2: "Single-department TA onboarding",
       },
+      splitlease: {
+        promptValue: "SplitLease — a student semester sublet checklist and roommate utility-split planner for campus co-ops.",
+        title: "SplitLease",
+        subtitle: "Transparent student housing sublet & utility-split organizer for co-op terms.",
+        badge: "Housing example",
+        custTitle: "Co-op & summer interns",
+        custBody: "Students subletting apartments between terms who lose track of deposit rules, move-in notes, and shared utilities.",
+        mvpTitle: "Shared sublet brief & split ledger",
+        mvpBody: "Single-campus web checklist covering lease rules, meter photos, and recurring bill splits without payment middlemen.",
+        actTitle: "Interview 12 student subletters",
+        actBody: "Verify past sublet disputes and spreadsheet workarounds before adding automated reminders.",
+        assumptions: [
+          "1 semester co-op cohort (illustrative)",
+          "Checklist before payments",
+          "No unverified landlord deals",
+        ],
+        wsChatUser: "I want to build SplitLease so students doing semester sublets don’t argue over deposits and split utilities.",
+        wsChatAi: "Clear user group. What part of a semester sublet fails most often in practice—the handoff terms, utility bills, or lease approvals?",
+        wsMarketBeachhead: "Co-op & summer internship subletters",
+        wsMarketAlt: "Shared Google Sheets & Venmo notes",
+        wsModelBuild: "Structured move-in checklist & ledger",
+        wsModelValue: "Transparent written expectations before move-in",
+        wsModelServe: "Incoming & outgoing student roommates",
+        wsValE1Title: "Interview 12 past student subletters",
+        wsMvpNow: ["Move-in condition checklist", "Monthly utility split calculator", "Printable handoff summary"],
+        wsRoadmapM2: "Test checklist with 10 summer subletters",
+        wsLaunchP2: "Campus co-op housing board launch",
+      },
+    };
+
+    const setTextAll = (sel, val) => {
+      document.querySelectorAll(sel).forEach((el) => {
+        el.textContent = val;
+      });
     };
 
     exampleButtons.forEach((btn) => {
@@ -224,8 +392,9 @@
           b.classList.toggle("is-active", active);
           b.setAttribute("aria-pressed", active ? "true" : "false");
         });
-        if (ideaInput instanceof HTMLInputElement) {
+        if (isTextInputControl(ideaInput)) {
           ideaInput.value = data.promptValue;
+          autoResizeTextarea(ideaInput);
           writePendingIdea(data.promptValue);
         }
         if (exTitle) exTitle.textContent = data.title;
@@ -246,6 +415,29 @@
             exAssumptions.appendChild(span);
           });
         }
+        // Sync interactive workspace preview to match selected example
+        setTextAll("[data-ws-project-name]", data.title);
+        setTextAll("[data-ws-chat-heading]", `${data.title} Discovery Chat`);
+        setTextAll("[data-ws-mvp-heading]", `MVP Scope — ${data.title}`);
+        setTextAll("[data-ws-chat-user]", data.wsChatUser);
+        setTextAll("[data-ws-chat-ai]", data.wsChatAi);
+        setTextAll("[data-ws-market-beachhead]", data.wsMarketBeachhead);
+        setTextAll("[data-ws-market-alt]", data.wsMarketAlt);
+        setTextAll("[data-ws-model-build]", data.wsModelBuild);
+        setTextAll("[data-ws-model-value]", data.wsModelValue);
+        setTextAll("[data-ws-model-serve]", data.wsModelServe);
+        setTextAll("[data-ws-val-e1-title]", data.wsValE1Title);
+        setTextAll("[data-ws-roadmap-m2]", data.wsRoadmapM2);
+        setTextAll("[data-ws-launch-p2]", data.wsLaunchP2);
+        const nowList = document.querySelector("[data-ws-mvp-now]");
+        if (nowList) {
+          nowList.textContent = "";
+          data.wsMvpNow.forEach((item) => {
+            const li = document.createElement("li");
+            li.textContent = item;
+            nowList.appendChild(li);
+          });
+        }
       });
     });
   }
@@ -255,23 +447,28 @@
   const wsViews = Array.from(document.querySelectorAll("[data-ws-view]"));
   const wsNavItems = Array.from(document.querySelectorAll("[data-ws-nav]"));
   const wsCrumb = document.querySelector("[data-ws-crumb]");
-  if (wsTabs.length && wsPanel) {
+  if (wsPanel && (wsTabs.length || wsNavItems.length)) {
     const wsCrumbs = {
-      chat: "Discovery Chat",
-      mvp: "Build / 6 MVP Scope",
-      validation: "Validate / 4 Idea Validation",
+      chat: "01 Idea & Customer",
+      market: "02 Market & Competitors",
+      model: "03 Business Model",
+      validation: "04 Validation & Interviews",
+      mvp: "05 MVP & Tech Stack",
+      roadmap: "06 Execution Roadmap",
+      launch: "07 Launch Plan",
     };
 
     function selectWorkspaceView(key, focusTab) {
       wsTabs.forEach((tab) => {
-        const active = tab.getAttribute("data-ws-key") === key;
-        tab.classList.toggle("is-active", active);
-        tab.setAttribute("aria-selected", active ? "true" : "false");
-        tab.setAttribute("tabindex", active ? "0" : "-1");
-        if (active) {
-          wsPanel.setAttribute("aria-labelledby", tab.id);
-          if (focusTab) tab.focus();
-        }
+        const tabKey = tab.getAttribute("data-ws-key");
+        const active =
+          tabKey === key ||
+          (tabKey === "chat" && (key === "market" || key === "model")) ||
+          (tabKey === "validation" && (key === "roadmap" || key === "launch"));
+        tab.classList.toggle("is-active", tabKey === key || active);
+        tab.setAttribute("aria-selected", tabKey === key ? "true" : "false");
+        tab.setAttribute("tabindex", tabKey === key || active ? "0" : "-1");
+        if (tabKey === key && focusTab) tab.focus();
       });
       wsViews.forEach((view) => {
         view.hidden = view.getAttribute("data-ws-view") !== key;
@@ -281,6 +478,12 @@
       });
       if (wsCrumb) wsCrumb.textContent = wsCrumbs[key] || "Workspace";
     }
+
+    wsNavItems.forEach((navBtn) => {
+      navBtn.addEventListener("click", () => {
+        selectWorkspaceView(navBtn.getAttribute("data-ws-nav") || "chat", false);
+      });
+    });
 
     wsTabs.forEach((tab, idx) => {
       tab.addEventListener("click", () => {
@@ -495,7 +698,7 @@
     setTimeout(renderTour, 250);
   }
 
-  // 8. Auth & Profile helpers: password toggle, live checklist, confirm-match, loading states, focus error
+  // 8. Auth & Profile helpers: SVG password toggle, live checklist, confirm-match, loading states, focus error
   document.querySelectorAll("[data-toggle-password]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const targetId = btn.getAttribute("data-toggle-password");
@@ -505,7 +708,12 @@
       input.type = reveal ? "text" : "password";
       btn.setAttribute("aria-pressed", reveal ? "true" : "false");
       btn.setAttribute("aria-label", reveal ? "Hide password" : "Show password");
-      btn.textContent = reveal ? "Hide" : "Show";
+      const showIcon = btn.querySelector("[data-pw-icon-show]");
+      const hideIcon = btn.querySelector("[data-pw-icon-hide]");
+      if (showIcon instanceof HTMLElement && hideIcon instanceof HTMLElement) {
+        showIcon.hidden = reveal;
+        hideIcon.hidden = !reveal;
+      }
     });
   });
 
@@ -596,7 +804,23 @@
     });
   });
 
-  // 9. P2 Dashboard: resume saved landing idea + project search & status filter
+  // 9. Dashboard: Guided Chat vs Blank Project toggle, resume saved landing idea, search & status filter
+  const starterBtns = Array.from(document.querySelectorAll("[data-starter-mode-btn]"));
+  const starterPanels = Array.from(document.querySelectorAll("[data-starter-mode-panel]"));
+  starterBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.getAttribute("data-starter-mode-btn");
+      starterBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      starterPanels.forEach((panel) => {
+        panel.hidden = panel.getAttribute("data-starter-mode-panel") !== mode;
+      });
+    });
+  });
+
   const resumeBanner = document.getElementById("dashboard-resume-banner");
   const resumeText = document.getElementById("dashboard-resume-text");
   const resumeDismiss = document.getElementById("dashboard-resume-dismiss");
@@ -633,7 +857,9 @@
     });
   }
 
-  const projSearchInput = document.getElementById("dashboard-project-search");
+  const projSearchInput =
+    document.getElementById("project-search-input") ||
+    document.getElementById("dashboard-project-search");
   const projFilterTabs = Array.from(document.querySelectorAll("[data-proj-filter]"));
   const projCards = Array.from(document.querySelectorAll("[data-project-card]"));
   const workingSection = document.querySelector("[data-proj-section='working']");
@@ -685,8 +911,8 @@
     }
   }
 
-  // 10. P2 Discovery Chat: prefill without auto-send, one question at a time, Skip / I don't know, preserve on error + retry
-  const chatShell = document.querySelector(".p2-chat-shell[data-thread-id]");
+  // 10. Discovery Chat: prefill without auto-send, one question at a time, Skip / I don't know, preserve on error + retry
+  const chatShell = document.querySelector("[data-thread-id][data-has-user-messages]");
   const composerForm = document.getElementById("chat-composer-form");
   const composerInput = document.getElementById("chat-message-input");
   const composerSendBtn = document.getElementById("chat-send-btn");
@@ -974,15 +1200,16 @@
     });
   }
 
-  // 10. P3 Project Workspace: sidebar search, resizable split, mobile tabs, undo/unsaved editor, calculators
+  // Project Workspace: sidebar search, resizable split, mobile tabs, undo/unsaved editor, calculators
   const p3Workspace = document.querySelector("[data-p3-workspace]");
   if (p3Workspace) {
-    // 10a. Sidebar search modules & content
-    const modSearchInput = p3Workspace.querySelector("[data-p3-module-search]");
-    const modSearchClear = p3Workspace.querySelector("[data-p3-search-clear]");
+    // Sidebar search modules & content
+    const searchRoot = document.querySelector("[data-app-shell]") || p3Workspace;
+    const modSearchInput = searchRoot.querySelector("[data-p3-module-search]");
+    const modSearchClear = searchRoot.querySelector("[data-p3-search-clear]");
     const modSearchStatus = document.getElementById("p3-search-status");
-    const modItems = Array.from(p3Workspace.querySelectorAll("[data-p3-mod-item]"));
-    const stageGroups = Array.from(p3Workspace.querySelectorAll("[data-p3-stage-group]"));
+    const modItems = Array.from(searchRoot.querySelectorAll("[data-p3-mod-item]"));
+    const stageGroups = Array.from(searchRoot.querySelectorAll("[data-p3-stage-group]"));
 
     if (modSearchInput instanceof HTMLInputElement) {
       const applyModuleFilter = () => {
@@ -1032,8 +1259,8 @@
       }
     }
 
-    // 10b. Saved custom templates prefill
-    p3Workspace.querySelectorAll("[data-use-custom-template]").forEach((btn) => {
+    // Saved custom templates prefill
+    searchRoot.querySelectorAll("[data-use-custom-template]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const titleInput = document.getElementById("custom_title");
         const promptInput = document.getElementById("custom_prompt");
@@ -1047,7 +1274,7 @@
       });
     });
 
-    // 10c. Resizable desktop split + collapse toggle
+    // Resizable desktop split + collapse toggle (collapsed by default on <= 1100px viewports)
     const splitGrid = p3Workspace.querySelector("[data-p3-split-grid]");
     const resizer = p3Workspace.querySelector("[data-p3-split-resizer]");
     const contextToggle = p3Workspace.querySelector("[data-p3-toggle-context]");
@@ -1059,10 +1286,46 @@
     };
 
     if (contextToggle && splitGrid) {
+      const updateContextLabel = (collapsed) => {
+        contextToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        const labelSpan = contextToggle.querySelector("span");
+        if (labelSpan) labelSpan.textContent = collapsed ? "Ask AI" : "Hide Ask AI";
+      };
+      if (window.innerWidth <= 1100) {
+        splitGrid.classList.add("is-context-collapsed");
+        updateContextLabel(true);
+      }
       contextToggle.addEventListener("click", () => {
         const collapsed = splitGrid.classList.toggle("is-context-collapsed");
-        contextToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
-        contextToggle.textContent = collapsed ? "Show context" : "Hide context";
+        updateContextLabel(collapsed);
+      });
+    }
+
+    // 10c-2. Preview / Edit segmented view switcher (Preview default)
+    const modeButtons = Array.from(p3Workspace.querySelectorAll("[data-p3-mode-btn]"));
+    const previewPanel = p3Workspace.querySelector("[data-p3-mode-panel='preview']");
+    const editPanel = p3Workspace.querySelector("[data-p3-mode-panel='edit']");
+    const setWorkspaceMode = (mode, focusEditor) => {
+      const isEdit = mode === "edit";
+      if (previewPanel instanceof HTMLElement) previewPanel.hidden = isEdit;
+      if (editPanel instanceof HTMLElement) editPanel.hidden = !isEdit;
+      modeButtons.forEach((btn) => {
+        const active = btn.getAttribute("data-p3-mode-btn") === mode;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      if (isEdit && focusEditor) {
+        const editorEl = document.getElementById("module_editor");
+        if (editorEl instanceof HTMLElement) editorEl.focus();
+      }
+    };
+    if (previewPanel || editPanel) {
+      setWorkspaceMode("preview", false);
+      modeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetMode = btn.getAttribute("data-p3-mode-btn") || "preview";
+          setWorkspaceMode(targetMode, targetMode === "edit");
+        });
       });
     }
 
@@ -1135,11 +1398,12 @@
       });
     }
 
-    // 10e. Manual Markdown editor: Undo history, Restore saved, login-expiry draft recovery & Unsaved warning
+    // Manual Markdown editor: Undo history, Restore saved, Cancel, login-expiry draft recovery & Unsaved warning
     const editor = p3Workspace.querySelector("[data-p3-markdown-editor]");
     const editorForm = p3Workspace.querySelector("[data-p3-editor-form]");
     const undoBtn = p3Workspace.querySelector("[data-p3-editor-undo]");
     const revertBtn = p3Workspace.querySelector("[data-p3-editor-revert]");
+    const cancelEditBtn = p3Workspace.querySelector("[data-p3-editor-cancel]");
     const dirtyBadge = p3Workspace.querySelector("[data-p3-dirty-badge]");
     let isEditorDirty = false;
 
@@ -1179,6 +1443,9 @@
         if (recovered && normalizeLf(recovered) !== savedContent) {
           editor.value = recovered;
           undoStack.push(recovered);
+          if (typeof setWorkspaceMode === "function") {
+            setWorkspaceMode("edit", false);
+          }
           if (dirtyBadge) {
             dirtyBadge.textContent = "Unsaved draft recovered";
             dirtyBadge.hidden = false;
@@ -1233,6 +1500,24 @@
         });
       }
 
+      if (cancelEditBtn) {
+        cancelEditBtn.addEventListener("click", () => {
+          if (
+            isEditorDirty &&
+            !window.confirm("Discard unsaved edits and return to Preview?")
+          ) {
+            return;
+          }
+          editor.value = savedContent;
+          undoStack.length = 0;
+          undoStack.push(savedContent);
+          syncEditorUi();
+          if (typeof setWorkspaceMode === "function") {
+            setWorkspaceMode("preview", false);
+          }
+        });
+      }
+
       editorForm.addEventListener("submit", () => {
         isEditorDirty = false;
         try {
@@ -1249,7 +1534,7 @@
         }
       });
 
-      p3Workspace.querySelectorAll("[data-p3-check-dirty]").forEach((target) => {
+      document.querySelectorAll("[data-p3-check-dirty]").forEach((target) => {
         target.addEventListener("click", (event) => {
           if (
             isEditorDirty &&
@@ -1265,6 +1550,9 @@
         btn.addEventListener("click", () => {
           const snippet = btn.getAttribute("data-p3-insert-snippet") || "";
           if (!snippet) return;
+          if (typeof setWorkspaceMode === "function") {
+            setWorkspaceMode("edit", false);
+          }
           const prefix = editor.value.trim() ? `${editor.value.trim()}\n\n` : "";
           editor.value = `${prefix}${snippet}\n`;
           recordSnapshot();
@@ -1272,6 +1560,74 @@
           editor.focus();
         });
       });
+    }
+
+    // 10f. MVP & Tech Stack tabs
+    const mvpContainer = p3Workspace.querySelector("[data-p3-mvp-tabs]");
+    if (mvpContainer) {
+      const mvpBtns = Array.from(mvpContainer.querySelectorAll("[data-mvp-tab-btn]"));
+      const mvpPanels = Array.from(mvpContainer.querySelectorAll("[data-mvp-tab-panel]"));
+      mvpBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const chosen = btn.getAttribute("data-mvp-tab-btn");
+          mvpBtns.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          mvpPanels.forEach((p) => {
+            p.hidden = p.getAttribute("data-mvp-tab-panel") !== chosen;
+          });
+        });
+      });
+    }
+
+    // 10f-2. Execution Roadmap Graph / Timeline toggle & interactive Node Inspector
+    const roadmapShell = p3Workspace.querySelector("[data-p3-roadmap-shell]");
+    if (roadmapShell) {
+      const rmBtns = Array.from(roadmapShell.querySelectorAll("[data-roadmap-view-btn]"));
+      const rmPanels = Array.from(roadmapShell.querySelectorAll("[data-roadmap-panel]"));
+      rmBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const chosen = btn.getAttribute("data-roadmap-view-btn");
+          rmBtns.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          rmPanels.forEach((p) => {
+            p.hidden = p.getAttribute("data-roadmap-panel") !== chosen;
+          });
+        });
+      });
+
+      const nodes = Array.from(roadmapShell.querySelectorAll("[data-roadmap-node]"));
+      const inspector = roadmapShell.querySelector("[data-roadmap-inspector]");
+      if (nodes.length && inspector) {
+        const setInspector = (nodeEl) => {
+          nodes.forEach((n) => {
+            const sel = n === nodeEl;
+            n.classList.toggle("is-selected", sel);
+            n.setAttribute("aria-pressed", sel ? "true" : "false");
+          });
+          const fields = {
+            "[data-inspector-title]": nodeEl.getAttribute("data-node-title") || "",
+            "[data-inspector-status]": nodeEl.getAttribute("data-node-status") || "",
+            "[data-inspector-owner]": nodeEl.getAttribute("data-node-owner") || "",
+            "[data-inspector-target]": nodeEl.getAttribute("data-node-target") || "",
+            "[data-inspector-priority]": nodeEl.getAttribute("data-node-priority") || "",
+            "[data-inspector-depends]": nodeEl.getAttribute("data-node-depends") || "",
+            "[data-inspector-summary]": nodeEl.getAttribute("data-node-summary") || "",
+          };
+          Object.entries(fields).forEach(([sel, val]) => {
+            const target = inspector.querySelector(sel);
+            if (target) target.textContent = val;
+          });
+        };
+        nodes.forEach((node) => {
+          node.addEventListener("click", () => setInspector(node));
+        });
+      }
     }
 
     // 10f. Customer Interviews subtabs

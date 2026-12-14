@@ -115,7 +115,7 @@ async def test_google_oauth_pkce_state_and_nonce(
         "/auth/google/callback?code=abc&state=wrong-state", follow_redirects=False
     )
     assert bad_cb.status_code == 303
-    assert "Invalid+or+expired+OAuth+state" in bad_cb.headers["location"]
+    assert "error=oauth_state" in bad_cb.headers["location"]
 
     # Direct service test with mocked Google OAuth transport verifying nonce & audience
     def _mock_handler(request: httpx.Request) -> httpx.Response:
@@ -373,3 +373,115 @@ async def test_truthful_email_delivery_status_across_auth_and_profile(
     assert status_info["live_delivery"] is False
     reset_state = await request_password_reset(db_session, prod_unavailable, "truthful@uni.edu")
     assert reset_state == "unavailable"
+
+
+@pytest.mark.asyncio
+async def test_phase1_security_hygiene_and_unavailable_email_ux(
+    client: AsyncClient,
+    test_settings: Settings,
+    db_session: AsyncSession,
+) -> None:
+    from app.config import Settings as AppSettings
+    from app.db import get_db
+    from app.main import create_app
+    from app.routes.deps import get_app_settings
+    from httpx import ASGITransport
+
+    # 1. Public hygiene endpoints: robots.txt, favicon.ico, privacy, terms, landing SEO & 3 examples
+    robots = await client.get("/robots.txt")
+    assert robots.status_code == 200
+    assert "User-agent: *" in robots.text
+
+    favicon = await client.get("/favicon.ico", follow_redirects=True)
+    assert favicon.status_code == 200
+
+    privacy = await client.get("/privacy")
+    terms = await client.get("/terms")
+    assert privacy.status_code == 200 and "Privacy" in privacy.text
+    assert terms.status_code == 200 and "Terms" in terms.text
+
+    landing = await client.get("/")
+    assert landing.status_code == 200
+    assert 'rel="icon"' in landing.text
+    assert 'name="description"' in landing.text
+    assert 'property="og:title"' in landing.text
+    assert "/privacy" in landing.text and "/terms" in landing.text
+    assert "SeatScout" in landing.text and "LabQueue" in landing.text and "SplitLease" in landing.text
+    assert "Alex Carter" not in landing.text
+
+    # 2. Strict sign-in ?error allowlist rejects arbitrary untrusted error text
+    injected = await client.get("/auth/signin?error=Phishing+call+555-0199")
+    assert injected.status_code == 200
+    assert "Phishing" not in injected.text
+
+    mapped_err = await client.get("/auth/signin?error=oauth_state")
+    assert mapped_err.status_code == 200
+    assert "expired" in mapped_err.text.lower() or "try again" in mapped_err.text.lower()
+
+    # 3. Styled HTML 404 for browser vs JSON 404 for JSON Accept
+    html_404 = await client.get("/does-not-exist-phase1", headers={"Accept": "text/html"})
+    assert html_404.status_code == 404
+    assert "Page not found" in html_404.text
+    json_404 = await client.get("/does-not-exist-phase1", headers={"Accept": "application/json"})
+    assert json_404.status_code == 404
+    assert json_404.json()["detail"] == "Not Found"
+
+    # 4. Production OpenAPI disabled, no OAuth config leak, and unavailable email UX
+    prod_settings = AppSettings(
+        app_env="production",
+        app_base_url="https://testserver",
+        database_url=test_settings.database_url,
+        session_secret_key=test_settings.session_secret_key.get_secret_value(),  # type: ignore[arg-type]
+        csrf_secret_key=test_settings.csrf_secret_key.get_secret_value(),  # type: ignore[arg-type]
+        cookie_secure=True,
+        allowed_origins="https://testserver",
+        email_provider="supabase_auth",
+        google_oauth_client_id="",
+        google_oauth_client_secret="",  # type: ignore[arg-type]
+    )
+    prod_app = create_app(custom_settings=prod_settings)
+    assert prod_app.openapi_url is None
+
+    async def _override_db():  # type: ignore[no-untyped-def]
+        yield db_session
+
+    prod_app.dependency_overrides[get_db] = _override_db
+    prod_app.dependency_overrides[get_app_settings] = lambda: prod_settings
+
+    async with AsyncClient(transport=ASGITransport(app=prod_app), base_url="https://testserver") as pc:
+        assert (await pc.get("/openapi.json", headers={"Accept": "application/json"})).status_code == 404
+        assert (await pc.get("/docs", headers={"Accept": "application/json"})).status_code == 404
+
+        oauth_redir = await pc.get("/auth/google/login", follow_redirects=False)
+        assert oauth_redir.status_code == 303
+        assert oauth_redir.headers["location"].endswith("/auth/signin?error=oauth_unconfigured")
+
+        prod_signin = await pc.get("/auth/signin")
+        assert "/auth/forgot-password" not in prod_signin.text
+        assert "not configured" not in prod_signin.text.lower()
+
+        prod_forgot = await pc.get("/auth/forgot-password")
+        assert prod_forgot.status_code == 200
+        assert "email delivery is currently unavailable" in prod_forgot.text.lower()
+        assert 'name="email"' not in prod_forgot.text
+
+        # Signup succeeds cleanly without showing a false failure banner on /guide
+        prod_signup_page = await pc.get("/auth/signup")
+        guide_after = await pc.post(
+            "/auth/signup",
+            data={
+                "csrf_token": extract_csrf(prod_signup_page.text),
+                "full_name": "Prod Founder",
+                "email": "prod.founder@uni.edu",
+                "password": "StrongPassword1!",
+            },
+            follow_redirects=True,
+        )
+        assert guide_after.status_code == 200
+        assert "Verification email could not be sent" not in guide_after.text
+        assert "is_email_verified" not in guide_after.text
+
+        prod_profile = await pc.get("/profile")
+        assert prod_profile.status_code == 200
+        assert "Unavailable in this environment" in prod_profile.text
+        assert "Email verified" not in prod_profile.text

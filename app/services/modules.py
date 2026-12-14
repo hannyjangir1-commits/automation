@@ -14,7 +14,7 @@ from app.models import (
     ProjectKnowledgeChunk,
     ProjectModule,
 )
-from app.security.sanitizer import sanitize_plain_text
+from app.security.sanitizer import sanitize_plain_text, smart_truncate, strip_markdown_plain
 from app.services.ai import AIService
 from app.services.projects import extract_assumptions_from_text, get_owned_project
 from app.services.research import ResearchFinding, fetch_wikipedia_research
@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 MAX_MODULE_VERSIONS = 3
-FOUNDATIONAL_SLUGS = frozenset({"startup-idea", "problem-target-customer", "chatbot"})
+FOUNDATIONAL_SLUGS = frozenset({"idea-customer", "startup-idea", "problem-target-customer"})
 
 
 class ModuleRuleError(ValueError):
@@ -97,7 +97,7 @@ async def _mark_downstream_outdated(
             ProjectModule.project_id == project_id,
             ProjectModule.user_id == user_id,
             ProjectModule.slug != edited_slug,
-            ProjectModule.slug != "chatbot",
+            ProjectModule.slug.notin_(("chatbot", "startup-blueprint")),
         )
     )
     for mod in res.scalars().all():
@@ -269,15 +269,23 @@ async def create_custom_module(
     save_as_template: bool = False,
     allow_live_research: bool = True,
     show_sources: bool = False,
+    preset: str = "",
     ai_service: AIService | None = None,
 ) -> ProjectModule:
-    """Create a text-only custom module using project knowledge first and live research fallback."""
+    """Create a text-only custom or optional module using project knowledge first."""
     project = await get_owned_project(db, user_id, project_id, with_modules=True)
-    clean_title = sanitize_plain_text(title, max_length=120)
-    if len(clean_title) < 2:
-        raise ModuleRuleError("Custom module title must be at least 2 characters.")
+    if preset == "financial-planning":
+        clean_title = "Financial Planning"
+        base_slug = "financial-planning"
+        existing_opt = next((m for m in project.modules if m.slug == "financial-planning"), None)
+        if existing_opt is not None:
+            return existing_opt
+    else:
+        clean_title = sanitize_plain_text(title, max_length=120)
+        if len(clean_title) < 2:
+            raise ModuleRuleError("Custom module title must be at least 2 characters.")
+        base_slug = _slugify(clean_title)
 
-    base_slug = _slugify(clean_title)
     existing_slugs = {m.slug for m in project.modules}
     slug = base_slug
     counter = 1
@@ -287,19 +295,27 @@ async def create_custom_module(
 
     knowledge = await _get_project_knowledge(db, project, user_id)
     findings: list[ResearchFinding] = []
-    if allow_live_research and (len(knowledge) < 2 or prompt_instruction):
+    if allow_live_research and preset != "financial-planning" and (len(knowledge) < 2 or prompt_instruction):
         findings = await fetch_wikipedia_research(f"{project.title} {clean_title}", limit=2)
 
     ai = ai_service or AIService(settings, quota_key=f"user:{user_id}")
-    synthesis = await ai.synthesize_module(
-        module_title=clean_title,
-        module_slug=slug,
-        project_title=project.title,
-        project_one_liner=project.one_liner,
-        project_knowledge=knowledge,
-        custom_instruction=prompt_instruction,
-        research_findings=findings,
-    )
+    if preset == "financial-planning" and not prompt_instruction.strip():
+        from app.services.seed import OPTIONAL_FINANCIAL_PLANNING_TEMPLATE
+
+        initial_md = OPTIONAL_FINANCIAL_PLANNING_TEMPLATE
+        initial_note = "Optional module starter (illustrative assumptions)"
+    else:
+        synthesis = await ai.synthesize_module(
+            module_title=clean_title,
+            module_slug=slug,
+            project_title=project.title,
+            project_one_liner=project.one_liner,
+            project_knowledge=knowledge,
+            custom_instruction=prompt_instruction,
+            research_findings=findings,
+        )
+        initial_md = synthesis.content_markdown
+        initial_note = synthesis.summary_note
 
     next_sort = max((m.sort_order for m in project.modules), default=-1) + 1
     module = ProjectModule(
@@ -324,8 +340,8 @@ async def create_custom_module(
             module_id=module.id,
             user_id=user_id,
             version_number=1,
-            content_markdown=synthesis.content_markdown,
-            generation_note=synthesis.summary_note,
+            content_markdown=initial_md,
+            generation_note=initial_note,
         )
     )
 
@@ -421,64 +437,79 @@ async def list_custom_templates(db: AsyncSession, user_id: str) -> list[CustomMo
 # ---------------------------------------------------------------------------
 
 STAGE_DEFINITION: list[tuple[str, str, tuple[str, ...]]] = [
-    ("discover", "Discover", ("startup-idea", "problem-target-customer")),
-    (
-        "validate",
-        "Validate",
-        (
-            "business-model-canvas",
-            "market-analysis",
-            "competitor-analysis",
-            "idea-validation",
-            "customer-interviews",
-        ),
-    ),
-    ("build", "Build", ("technology-stack", "mvp-scope")),
-    (
-        "launch",
-        "Launch",
-        (
-            "financial-planning",
-            "marketing-launch-plan",
-            "execution-roadmap",
-            "startup-blueprint",
-            "chatbot",
-        ),
-    ),
+    ("discover", "Discover", ("idea-customer", "market-competitors")),
+    ("validate", "Validate", ("business-model", "validation-interviews")),
+    ("build", "Build & Launch", ("mvp-tech-stack", "execution-roadmap", "launch-plan")),
 ]
 
+CORE_WORKFLOW_META: list[tuple[str, str, str]] = [
+    ("01", "idea-customer", "Idea & Customer"),
+    ("02", "market-competitors", "Market & Competitors"),
+    ("03", "business-model", "Business Model"),
+    ("04", "validation-interviews", "Validation & Interviews"),
+    ("05", "mvp-tech-stack", "MVP & Tech Stack"),
+    ("06", "execution-roadmap", "Execution Roadmap"),
+    ("07", "launch-plan", "Launch Plan"),
+]
+
+# Explicit compatibility mapping preserving all 14-module production data without destructive DB migration
+CANONICAL_COMPAT_GROUPS: dict[str, tuple[str, ...]] = {
+    "idea-customer": ("idea-customer", "startup-idea", "problem-target-customer"),
+    "market-competitors": ("market-competitors", "market-analysis", "competitor-analysis"),
+    "business-model": ("business-model", "business-model-canvas"),
+    "validation-interviews": ("validation-interviews", "idea-validation", "customer-interviews"),
+    "mvp-tech-stack": ("mvp-tech-stack", "mvp-scope", "technology-stack"),
+    "execution-roadmap": ("execution-roadmap",),
+    "launch-plan": ("launch-plan", "marketing-launch-plan"),
+}
+
+LEGACY_TO_CANONICAL_SLUG: dict[str, str] = {
+    legacy_slug: canonical_slug
+    for canonical_slug, group in CANONICAL_COMPAT_GROUPS.items()
+    for legacy_slug in group
+}
+
+LEGACY_ARCHIVE_SLUGS: tuple[str, ...] = ("startup-blueprint", "chatbot")
+OPTIONAL_PRESET_SLUGS: tuple[str, ...] = ("financial-planning",)
+OPTIONAL_PRESET_META: dict[str, dict[str, str]] = {
+    "financial-planning": {
+        "title": "Financial Planning",
+        "description": "Add an illustrative pilot budget, hosting cost breakdown, and unit assumption calculator.",
+    }
+}
+
 MODULE_SUBTITLES: dict[str, str] = {
-    "startup-idea": "Concise synthesis of what you shared, suggested direction, and open questions.",
-    "problem-target-customer": "Define the target user, core pain, current workaround, and validation evidence.",
-    "business-model-canvas": "Nine-block snapshot mapping value creation, delivery, and pilot sustainability.",
-    "market-analysis": "Estimate reachable users from explicit assumptions and identify key data to verify.",
-    "competitor-analysis": "Compare existing alternatives, strengths, gaps, and your differentiation hypothesis.",
-    "idea-validation": "Test key assumptions with focused experiments and track go/no-go evidence.",
-    "customer-interviews": "Keep behavioral interview questions ready and record anonymized user findings.",
-    "technology-stack": "Architecture decisions, high-level system flow, risks, and free-tier limits.",
-    "mvp-scope": "Separate what to build now for a focused pilot from what stays out of scope.",
-    "financial-planning": "Illustrative pilot budget, funding hypothesis, and unverified cost unknowns.",
-    "marketing-launch-plan": "Low-effort channel experiments, launch message, and pilot outreach metrics.",
-    "execution-roadmap": "Step-by-step milestone plan with completion criteria and explicit status.",
-    "startup-blueprint": "Decision-ready executive summary linking every core module in one brief.",
-    "chatbot": "Discovery memory, project knowledge chunks, and recommended next startup moves.",
+    "idea-customer": "Define the core premise, pain points, target user, and key assumptions to test.",
+    "market-competitors": "Analyze reachable market assumptions and compare alternatives in one matrix.",
+    "business-model": "Map how you build, core value proposition, customer channels, and economics.",
+    "validation-interviews": "Track experiments, keep a past-behavior script ready, and log anonymized notes.",
+    "mvp-tech-stack": "Separate build-now pilot scope from later features alongside lean stack choices.",
+    "execution-roadmap": "Inspect dependency-aware milestones across interactive vertical graph and timeline views.",
+    "launch-plan": "Three-phase pilot rollout, acquisition channels, and launch readiness checklist.",
+    "financial-planning": "Optional illustrative pilot budget, funding hypothesis, and unverified cost unknowns.",
+    "startup-idea": "Legacy module (01 Idea & Customer) — preserved with full history.",
+    "problem-target-customer": "Legacy module (01 Idea & Customer) — preserved with full history.",
+    "business-model-canvas": "Legacy module (03 Business Model) — preserved with full history.",
+    "market-analysis": "Legacy module (02 Market & Competitors) — preserved with full history.",
+    "competitor-analysis": "Legacy module (02 Market & Competitors) — preserved with full history.",
+    "idea-validation": "Legacy module (04 Validation & Interviews) — preserved with full history.",
+    "customer-interviews": "Legacy module (04 Validation & Interviews) — preserved with full history.",
+    "technology-stack": "Legacy module (05 MVP & Tech Stack) — preserved with full history.",
+    "mvp-scope": "Legacy module (05 MVP & Tech Stack) — preserved with full history.",
+    "marketing-launch-plan": "Legacy module (07 Launch Plan) — preserved with full history.",
+    "startup-blueprint": "Archived legacy module — live Blueprint is now derived from all active modules.",
+    "chatbot": "Archived legacy module — Ask AI drawer now handles contextual guidance.",
 }
 
 ANONYMIZATION_GUIDANCE = (
-    "Privacy & anonymization reminder: Do not enter classmates' real names, emails, "
-    "phone numbers, or student IDs in interview notes or chats—use labels like Student #1 or Commuter A."
+    "Do not enter classmates' or interviewees' real names, emails, phone numbers, or student IDs—"
+    "use anonymized labels like Student #1 or Commuter A."
 )
 
 
 def _clean_md_inline(text: str, *, max_length: int = 320) -> str:
-    """Convert a line of Markdown into safe stripped plain text without HTML."""
-    cleaned = text.strip()
-    cleaned = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cleaned)
-    cleaned = re.sub(r"\*\*([^*]+)\*\*", r"\1", cleaned)
-    cleaned = re.sub(r"__([^_]+)__", r"\1", cleaned)
-    cleaned = re.sub(r"`([^`]+)`", r"\1", cleaned)
-    cleaned = re.sub(r"(?<!\w)\*([^*]+)\*(?!\w)", r"\1", cleaned)
-    return sanitize_plain_text(cleaned, max_length=max_length)
+    """Convert a line of Markdown into safe stripped plain text without leaking ** or mid-word cuts."""
+    return strip_markdown_plain(text, max_length=max_length)
 
 
 def _active_version_for(mod: ProjectModule) -> ModuleVersion | None:
@@ -488,6 +519,88 @@ def _active_version_for(mod: ProjectModule) -> ModuleVersion | None:
         if ver.version_number == mod.current_version_number:
             return ver
     return mod.versions[-1]
+
+
+def compute_project_core_progress(project: Project) -> dict[str, Any]:
+    """Compute core 7-module progress consistently for both new 7-module and legacy 14-module projects."""
+    by_slug = {m.slug: m for m in project.modules}
+    has_new_canonical = any(
+        slug in by_slug for _num, slug, _title in CORE_WORKFLOW_META if slug != "execution-roadmap"
+    )
+    is_legacy = (not has_new_canonical) and (
+        "startup-idea" in by_slug or "business-model-canvas" in by_slug
+    )
+    completed = 0
+    for _num, canonical_slug, _title in CORE_WORKFLOW_META:
+        candidates = CANONICAL_COMPAT_GROUPS.get(canonical_slug, (canonical_slug,))
+        slot_populated = False
+        for cslug in candidates:
+            mod = by_slug.get(cslug)
+            if mod is not None:
+                ver = _active_version_for(mod)
+                if not _is_placeholder_content(ver.content_markdown if ver else ""):
+                    slot_populated = True
+                    break
+        if slot_populated:
+            completed += 1
+    total = len(CORE_WORKFLOW_META)
+    return {
+        "completed": completed,
+        "total": total,
+        "percent": int(round((completed / total) * 100)) if total else 0,
+        "is_legacy": is_legacy,
+    }
+
+
+def resolve_project_module(
+    project: Project,
+    requested_slug: str,
+) -> tuple[str, ProjectModule | None, list[ProjectModule], str | None]:
+    """Resolve view_mode, active stored module, paired legacy modules, and canonical slot slug."""
+    clean_req = (requested_slug or "").strip().lower()
+    if clean_req == "blueprint":
+        return "blueprint", None, [], None
+    if clean_req == "full-document":
+        return "full-document", None, [], None
+
+    by_slug = {m.slug: m for m in project.modules}
+    direct = by_slug.get(clean_req)
+    if direct is not None:
+        canonical = LEGACY_TO_CANONICAL_SLUG.get(direct.slug)
+        paired = [
+            by_slug[s]
+            for s in CANONICAL_COMPAT_GROUPS.get(canonical or "", ())
+            if s in by_slug and s != direct.slug
+        ]
+        return "module", direct, paired, canonical
+
+    # Compatibility forward/reverse mapping
+    canonical = clean_req if clean_req in CANONICAL_COMPAT_GROUPS else LEGACY_TO_CANONICAL_SLUG.get(clean_req)
+    if canonical:
+        for candidate in CANONICAL_COMPAT_GROUPS[canonical]:
+            mod = by_slug.get(candidate)
+            if mod is not None:
+                paired = [
+                    by_slug[s]
+                    for s in CANONICAL_COMPAT_GROUPS[canonical]
+                    if s in by_slug and s != mod.slug
+                ]
+                return "module", mod, paired, canonical
+
+    # Default landing module when workspace opens without ?module=
+    for _num, canonical_slug, _title in CORE_WORKFLOW_META:
+        for candidate in CANONICAL_COMPAT_GROUPS[canonical_slug]:
+            mod = by_slug.get(candidate)
+            if mod is not None:
+                paired = [
+                    by_slug[s]
+                    for s in CANONICAL_COMPAT_GROUPS[canonical_slug]
+                    if s in by_slug and s != mod.slug
+                ]
+                return "module", mod, paired, canonical_slug
+
+    fallback_mod = project.modules[0] if project.modules else None
+    return "module", fallback_mod, [], None
 
 
 def _is_placeholder_content(content: str) -> bool:
@@ -630,6 +743,13 @@ def _has_interview_findings(interviews_md: str) -> list[dict[str, str]]:
     return findings
 
 
+def _find_interview_module_and_md(project: Project) -> tuple[ProjectModule | None, str]:
+    mod, md = _find_first_module(project, "validation-interviews")
+    if mod is not None:
+        return mod, md
+    return _find_first_module(project, "customer-interviews")
+
+
 def _classify_module_state(
     project: Project,
     mod: ProjectModule,
@@ -639,7 +759,7 @@ def _classify_module_state(
     is_placeholder = _is_placeholder_content(content)
     note = (displayed_ver.generation_note if displayed_ver else "") or ""
     is_manual = note == "Manual edit"
-    _, interviews_md = _find_first_module(project, "customer-interviews")
+    _, interviews_md = _find_interview_module_and_md(project)
     interview_findings = _has_interview_findings(interviews_md)
 
     has_numbers = bool(re.search(r"(\$|₹|€|£|%|~\d|\b\d{2,}\b)", content))
@@ -779,13 +899,327 @@ def _extract_pilot_budget_rows(content_markdown: str, parsed: dict[str, Any]) ->
     }
 
 
+def _extract_bmc_zones(parsed: dict[str, Any], is_placeholder: bool) -> dict[str, Any]:
+    canvas_order = [
+        ("Key Partners", ("partner",)),
+        ("Key Activities", ("activit",)),
+        ("Key Resources", ("resource",)),
+        ("Value Propositions", ("value prop", "value")),
+        ("Customer Relationships", ("relationship",)),
+        ("Channels", ("channel",)),
+        ("Customer Segments", ("segment", "customer")),
+        ("Cost Structure", ("cost", "burn", "expense")),
+        ("Revenue Streams", ("revenue", "pricing", "monetiz")),
+    ]
+    blocks: dict[str, list[str]] = {name: [] for name, _ in canvas_order}
+    other_notes: list[str] = []
+    items_to_route = [f"{k['label']}: {k['value']}" for k in parsed["kv_items"]] + [
+        b for b in parsed["bullets"] if not any(b.startswith(k["label"] + ":") for k in parsed["kv_items"])
+    ]
+    for sec, lines in parsed["sections"].items():
+        for name, hints in canvas_order:
+            if any(h in sec.lower() for h in hints):
+                blocks[name].extend(lines[:4])
+                break
+    for item in items_to_route:
+        if is_placeholder:
+            continue
+        low = item.lower()
+        placed = False
+        for name, hints in canvas_order:
+            if any(h in low for h in hints):
+                if item not in blocks[name]:
+                    blocks[name].append(item)
+                placed = True
+                break
+        if not placed and len(other_notes) < 4:
+            other_notes.append(item)
+    return {"canvas_blocks": blocks, "other_notes": other_notes}
+
+
+def _extract_experiments_list(parsed: dict[str, Any], is_placeholder: bool) -> list[dict[str, str]]:
+    kv_map = {k["label"].lower(): k["value"] for k in parsed["kv_items"]}
+    experiments: list[dict[str, str]] = []
+    if parsed["tables"]:
+        for idx_r, r in enumerate(parsed["tables"][0]["rows"], start=1):
+            experiments.append(
+                {
+                    "id": f"E{idx_r}",
+                    "hypothesis": r[0],
+                    "method": r[1] if len(r) > 1 else "Focused test",
+                    "criterion": r[2] if len(r) > 2 else "Define pass threshold",
+                    "result": r[3] if len(r) > 3 else "Not tested",
+                    "decision": r[4] if len(r) > 4 else "Pending",
+                }
+            )
+    elif not is_placeholder:
+        hyp = kv_map.get("hypothesis") or kv_map.get("primary assumption to test") or (parsed["bullets"][0] if parsed["bullets"] else "")
+        test_method = kv_map.get("test") or kv_map.get("experiment") or "Interview 10–15 target users"
+        crit = kv_map.get("success criterion") or kv_map.get("criterion") or "Document explicit pass/fail criteria in Markdown"
+        res_text = kv_map.get("result") or "Not tested"
+        if hyp:
+            experiments.append(
+                {
+                    "id": "E1",
+                    "hypothesis": hyp,
+                    "method": test_method,
+                    "criterion": crit,
+                    "result": res_text,
+                    "decision": "Pending evidence",
+                }
+            )
+    return experiments
+
+
+def _extract_interviews_parts(parsed: dict[str, Any], is_placeholder: bool) -> tuple[list[str], list[dict[str, str]]]:
+    script_questions: list[str] = []
+    interview_logs: list[dict[str, str]] = []
+    for sec_name, lines in parsed["sections"].items():
+        low = sec_name.lower()
+        if any(k in low for k in ("finding", "log", "notes", "insight")):
+            for line in lines:
+                if "no interviews recorded" not in line.lower():
+                    interview_logs.append({"section": sec_name, "summary": line})
+        elif "experiment" not in low:
+            for line in lines:
+                if not is_placeholder and len(script_questions) < 10 and "target sample" not in line.lower():
+                    script_questions.append(line)
+    if not script_questions and not is_placeholder:
+        script_questions = (parsed["numbered"] or parsed["bullets"])[:10]
+    return script_questions, interview_logs
+
+
+def _extract_roadmap_milestones(parsed: dict[str, Any], is_placeholder: bool) -> list[dict[str, Any]]:
+    milestones: list[dict[str, Any]] = []
+    if is_placeholder:
+        return milestones
+    raw_items: list[tuple[str, bool]] = [(c["text"], bool(c["done"])) for c in parsed["checklists"]]
+    if not raw_items:
+        raw_items = [(f"{kv['label']}: {kv['value']}", "done" in kv["value"].lower()) for kv in parsed["kv_items"]]
+    if not raw_items:
+        raw_items = [(line, False) for line in parsed["bullets"] + parsed["numbered"]]
+
+    for idx_m, (raw_text, is_done) in enumerate(raw_items[:8], start=1):
+        parts = [p.strip() for p in raw_text.split("|")]
+        head_title = parts[0]
+        owner = "Founder"
+        target = f"Week {idx_m}"
+        priority = "High" if idx_m in {1, 2} else "Medium"
+        depends_on = "None" if idx_m == 1 else f"Step {idx_m - 1}"
+        for extra in parts[1:]:
+            if ":" in extra:
+                ek, ev = extra.split(":", 1)
+                ek_low = ek.strip().lower()
+                if "owner" in ek_low:
+                    owner = ev.strip()
+                elif "target" in ek_low or "week" in ek_low:
+                    target = ev.strip()
+                elif "priority" in ek_low:
+                    priority = ev.strip()
+                elif "depend" in ek_low:
+                    depends_on = ev.strip()
+        status = "Completed" if is_done else ("In Progress" if idx_m == 1 else "Planned")
+        title_clean = smart_truncate(head_title.split(":", 1)[0] if ":" in head_title else head_title, 70)
+        summary_clean = head_title.split(":", 1)[1].strip() if ":" in head_title else head_title
+        milestones.append(
+            {
+                "step": idx_m,
+                "title": title_clean,
+                "summary": summary_clean,
+                "owner": owner,
+                "target": target,
+                "priority": priority,
+                "depends_on": depends_on,
+                "status": status,
+                "criteria": [summary_clean] if summary_clean else [],
+            }
+        )
+    return milestones
+
+
+def _extract_mvp_and_stack(
+    project: Project,
+    parsed: dict[str, Any],
+    is_placeholder: bool,
+) -> dict[str, Any]:
+    build_now: list[str] = []
+    later: list[str] = []
+    out_of_scope: list[str] = []
+    for sec, lines in parsed["sections"].items():
+        low = sec.lower()
+        if any(k in low for k in ("out of scope", "won't", "exclude", "not in")):
+            out_of_scope.extend(lines)
+        elif any(k in low for k in ("later", "next", "phase 2", "backlog")):
+            later.extend(lines)
+        elif (
+            any(k in low for k in ("build now", "scope", "mvp"))
+            and "tech" not in low
+            and not is_placeholder
+        ):
+            build_now.extend(lines)
+    if not build_now and not is_placeholder and parsed["bullets"]:
+        build_now = [b for b in parsed["bullets"] if "goal" not in b.lower()][:4]
+
+    stack_rows: list[dict[str, str]] = []
+    if parsed["tables"]:
+        for r in parsed["tables"][0]["rows"]:
+            stack_rows.append(
+                {
+                    "layer": r[0],
+                    "choice": r[1] if len(r) > 1 else "—",
+                    "reason": r[2] if len(r) > 2 else "",
+                }
+            )
+    elif not is_placeholder:
+        for kv in parsed["kv_items"]:
+            if any(k in kv["label"].lower() for k in ("frontend", "backend", "database", "hosting", "availability", "stack")):
+                stack_rows.append(
+                    {
+                        "layer": kv["label"],
+                        "choice": kv["value"].split(",", 1)[0].strip(),
+                        "reason": kv["value"],
+                    }
+                )
+    kv_low = {r["layer"].lower(): r["choice"] for r in stack_rows}
+    return {
+        "build_now": build_now[:6],
+        "later": later[:6],
+        "out_of_scope": out_of_scope[:6],
+        "pilot_goal": next(
+            (k["value"] for k in parsed["kv_items"] if "goal" in k["label"].lower()),
+            project.one_liner or "Validate core workflow before adding scope.",
+        ),
+        "stack_rows": stack_rows,
+        "frontend_node": kv_low.get("frontend", "Web templates / UI"),
+        "backend_node": kv_low.get("backend", kv_low.get("api", "Python FastAPI")),
+        "database_node": kv_low.get("database", kv_low.get("hosting", "PostgreSQL / Free tier")),
+        "skipped_node": out_of_scope[0] if out_of_scope else "Physical hardware skipped",
+    }
+
+
+def _extract_launch_plan(project: Project, parsed: dict[str, Any], is_placeholder: bool) -> dict[str, Any]:
+    phases: list[dict[str, str]] = []
+    for sec_name, lines in parsed["sections"].items():
+        if "phase" in sec_name.lower() or re.match(r"^\d+\.\s*phase", sec_name.lower()):
+            phases.append(
+                {
+                    "title": sec_name,
+                    "summary": lines[0] if lines else "Define pilot launch window.",
+                    "status": "Active" if len(phases) == 0 else "Scheduled",
+                }
+            )
+    channels: list[dict[str, str]] = []
+    if parsed["tables"]:
+        for r in parsed["tables"][0]["rows"]:
+            channels.append(
+                {
+                    "channel": r[0],
+                    "action": r[1] if len(r) > 1 else "—",
+                    "metric": r[2] if len(r) > 2 else "Track response rate",
+                }
+            )
+    elif not is_placeholder:
+        for kv in parsed["kv_items"]:
+            if "message" not in kv["label"].lower():
+                channels.append({"channel": kv["label"], "action": kv["value"], "metric": "Pilot learning"})
+
+    checklist = [{"text": c["text"], "done": bool(c["done"])} for c in parsed["checklists"]]
+    if not checklist and not is_placeholder:
+        for b in parsed["sections"].get("Launch Checklist", []):
+            checklist.append({"text": b, "done": False})
+    launch_msg = next(
+        (k["value"] for k in parsed["kv_items"] if "message" in k["label"].lower()),
+        project.one_liner or "Clear single-sentence value proposition for pilot users.",
+    )
+    done_count = sum(1 for item in checklist if item["done"])
+    return {
+        "phases": phases[:3],
+        "channels": channels[:6],
+        "checklist": checklist[:10],
+        "checklist_done": done_count,
+        "checklist_total": len(checklist[:10]),
+        "launch_message": launch_msg,
+    }
+
+
+def _extract_market_and_competitors(
+    project: Project,
+    content: str,
+    parsed: dict[str, Any],
+    is_placeholder: bool,
+) -> dict[str, Any]:
+    kv_low = {k["label"].lower(): k["value"] for k in parsed["kv_items"]}
+    tam_text = next((v for k, v in kv_low.items() if k.startswith("tam")), "Estimate broad total addressable pool (illustrative).")
+    sam_text = next((v for k, v in kv_low.items() if k.startswith("sam")), "Narrow to regional/campus segment (illustrative).")
+    som_text = next((v for k, v in kv_low.items() if k.startswith("som")), "Focused single-pilot user target (0 paying).")
+
+    nums = re.findall(r"(\d[\d,]{1,8})\s*(users|students|teams|campuses|customers|%)", content, re.I)
+    pool_default = nums[0][0].replace(",", "") if nums else ""
+    pct_match = re.search(r"(\d{1,3})\s*%", content)
+    pct_default = pct_match.group(1) if pct_match else ""
+
+    comp_headers: list[str] = []
+    comp_rows: list[dict[str, Any]] = []
+    segments_table: dict[str, Any] | None = None
+    for tbl in parsed["tables"]:
+        first_header = tbl["headers"][0].lower() if tbl["headers"] else ""
+        if "criteria" in first_header or "alternative" in first_header or "competitor" in first_header:
+            comp_headers = tbl["headers"]
+            for r in tbl["rows"]:
+                comp_rows.append(
+                    {
+                        "name": r[0],
+                        "cells": r[1:],
+                        "strength": r[1] if len(r) > 1 else "—",
+                        "gap": r[2] if len(r) > 2 else "To verify",
+                        "is_proposal": project.title.lower() in r[0].lower(),
+                    }
+                )
+        elif segments_table is None:
+            segments_table = tbl
+
+    if not comp_rows and not is_placeholder:
+        for kv in parsed["kv_items"]:
+            if not any(kv["label"].lower().startswith(p) for p in ("tam", "sam", "som", "different", "target pool", "reach")):
+                comp_rows.append(
+                    {
+                        "name": kv["label"],
+                        "cells": [kv["value"]],
+                        "strength": "Existing workaround / option",
+                        "gap": kv["value"],
+                        "is_proposal": False,
+                    }
+                )
+
+    diff_hyp = next(
+        (kv["value"] for kv in parsed["kv_items"] if any(w in kv["label"].lower() for w in ("different", "positioning", "hypothesis", "edge"))),
+        "",
+    )
+    if not diff_hyp and parsed["paragraphs"]:
+        diff_hyp = parsed["paragraphs"][-1]
+
+    research_items = list(parsed["sections"].get("Research Needed", []))
+    return {
+        "tam_text": tam_text,
+        "sam_text": sam_text,
+        "som_text": som_text,
+        "pool_default": pool_default,
+        "pct_default": pct_default,
+        "segments_table": segments_table,
+        "research_items": research_items[:4],
+        "comp_headers": comp_headers,
+        "competitor_rows": comp_rows,
+        "differentiation_hypothesis": diff_hyp,
+    }
+
+
 def build_module_structured_view(
     project: Project,
     mod: ProjectModule,
     displayed_ver: ModuleVersion | None,
     linked_threads: list[ChatThread],
 ) -> dict[str, Any]:
-    """Build safe structured view data tailored to each of the 14 modules + custom modules."""
+    """Build safe structured view data tailored to the 7 core workflow modules, optional Financial Planning, custom, and legacy modules."""
     content = displayed_ver.content_markdown if displayed_ver else ""
     is_placeholder = _is_placeholder_content(content)
     parsed = _parse_markdown_blocks(content)
@@ -803,8 +1237,9 @@ def build_module_structured_view(
         for c in (project.knowledge_chunks or [])[:8]
     ]
 
+    effective_treatment = "financial-planning" if mod.slug == "financial-planning" else ("custom" if mod.is_custom else mod.slug)
     base: dict[str, Any] = {
-        "treatment": "custom" if mod.is_custom else mod.slug,
+        "treatment": effective_treatment,
         "subtitle": subtitle,
         "is_placeholder": is_placeholder,
         "parsed": parsed,
@@ -812,9 +1247,86 @@ def build_module_structured_view(
         "knowledge_chunks": chunks,
     }
 
-    if mod.is_custom:
+    if effective_treatment == "custom":
         return base
 
+    if mod.slug == "idea-customer":
+        _, interviews_md = _find_interview_module_and_md(project)
+        findings = _has_interview_findings(interviews_md)
+        kv_map = {k["label"].lower(): k["value"] for k in parsed["kv_items"]}
+        told_items = [
+            f"{kv['label']}: {kv['value']}" for kv in parsed["kv_items"]
+        ] or parsed["bullets"][:4] or parsed["paragraphs"][:3]
+        if not told_items and project.one_liner:
+            told_items = [project.one_liner]
+        direction_title = (
+            smart_truncate(parsed["paragraphs"][0], 120)
+            if parsed["paragraphs"]
+            else (project.one_liner or "Refine your core product focus in discovery chat.")
+        )
+        direction_body = (
+            parsed["paragraphs"][1]
+            if len(parsed["paragraphs"]) > 1
+            else (
+                _clean_md_inline(project.summary, max_length=280)
+                if project.summary
+                else "Keep scope lean and test user demand before writing extra features."
+            )
+        )
+        customer_title = (
+            kv_map.get("primary customer")
+            or kv_map.get("target customer")
+            or ("Regular library students" if project.is_seed else "Primary target user")
+        )
+        pain_text = kv_map.get("core need") or kv_map.get("core pain") or kv_map.get("problem") or "Clarify the core user friction in Markdown."
+        workaround = kv_map.get("current workarounds") or kv_map.get("current workaround") or "Manual workarounds (verify via interviews)"
+        base.update(
+            {
+                "what_you_told_us": [] if is_placeholder else told_items[:4],
+                "suggested_direction_title": "" if is_placeholder else direction_title,
+                "suggested_direction_body": "" if is_placeholder else direction_body,
+                "still_unanswered": assumptions[:3],
+                "primary_thread_id": linked_threads[0].id if linked_threads else "",
+                "customer_title": "Not defined yet" if is_placeholder else customer_title,
+                "customer_summary": parsed["paragraphs"][0] if parsed["paragraphs"] else project.one_liner,
+                "job_to_be_done": pain_text,
+                "workaround": workaround,
+                "kv_tags": parsed["kv_items"][:4],
+                "findings": findings,
+            }
+        )
+        return base
+
+    if mod.slug == "market-competitors":
+        base.update(_extract_market_and_competitors(project, content, parsed, is_placeholder))
+        return base
+
+    if mod.slug == "business-model":
+        base.update(_extract_bmc_zones(parsed, is_placeholder))
+        return base
+
+    if mod.slug == "validation-interviews":
+        experiments = _extract_experiments_list(parsed, is_placeholder)
+        script_questions, interview_logs = _extract_interviews_parts(parsed, is_placeholder)
+        base.update(
+            {
+                "experiments": experiments,
+                "spotlight": experiments[0] if experiments else None,
+                "script_questions": script_questions,
+                "findings": interview_logs,
+            }
+        )
+        return base
+
+    if mod.slug == "mvp-tech-stack":
+        base.update(_extract_mvp_and_stack(project, parsed, is_placeholder))
+        return base
+
+    if mod.slug == "launch-plan":
+        base.update(_extract_launch_plan(project, parsed, is_placeholder))
+        return base
+
+    # Legacy 14-module compatibility treatments + shared execution-roadmap & financial-planning
     if mod.slug == "startup-idea":
         told_items = [
             f"{kv['label']}: {kv['value']}" for kv in parsed["kv_items"]
@@ -822,7 +1334,7 @@ def build_module_structured_view(
         if not told_items and project.one_liner:
             told_items = [project.one_liner]
         direction_title = (
-            parsed["paragraphs"][0][:120]
+            smart_truncate(parsed["paragraphs"][0], 120)
             if parsed["paragraphs"]
             else (project.one_liner or "Refine your core product focus in discovery chat.")
         )
@@ -847,7 +1359,7 @@ def build_module_structured_view(
         return base
 
     if mod.slug == "problem-target-customer":
-        _, interviews_md = _find_first_module(project, "customer-interviews")
+        _, interviews_md = _find_interview_module_and_md(project)
         findings = _has_interview_findings(interviews_md)
         kv_map = {k["label"].lower(): k["value"] for k in parsed["kv_items"]}
         customer_title = (
@@ -856,7 +1368,7 @@ def build_module_structured_view(
             or (parsed["kv_items"][0]["value"] if parsed["kv_items"] else "")
         )
         pain_text = kv_map.get("core pain") or kv_map.get("job to be done") or kv_map.get("problem") or ""
-        workaround = kv_map.get("current workaround") or kv_map.get("alternatives") or "Walk/manual workaround (verify via interviews)"
+        workaround = kv_map.get("current workaround") or kv_map.get("alternatives") or "Manual workaround (verify via interviews)"
         base.update(
             {
                 "customer_title": customer_title or ("Not defined yet" if is_placeholder else "Primary target user"),
@@ -870,45 +1382,7 @@ def build_module_structured_view(
         return base
 
     if mod.slug == "business-model-canvas":
-        canvas_order = [
-            ("Key Partners", ("partner",)),
-            ("Key Activities", ("activit",)),
-            ("Key Resources", ("resource",)),
-            ("Value Propositions", ("value prop", "value")),
-            ("Customer Relationships", ("relationship",)),
-            ("Channels", ("channel",)),
-            ("Customer Segments", ("segment", "customer")),
-            ("Cost Structure", ("cost", "burn", "expense")),
-            ("Revenue Streams", ("revenue", "pricing", "monetiz")),
-        ]
-        blocks: dict[str, list[str]] = {name: [] for name, _ in canvas_order}
-        other_notes: list[str] = []
-        items_to_route = [f"{k['label']}: {k['value']}" for k in parsed["kv_items"]] + [
-            b for b in parsed["bullets"] if not any(b.startswith(k["label"] + ":") for k in parsed["kv_items"])
-        ]
-        for sec, lines in parsed["sections"].items():
-            matched_sec = False
-            for name, hints in canvas_order:
-                if any(h in sec.lower() for h in hints):
-                    blocks[name].extend(lines[:4])
-                    matched_sec = True
-                    break
-            if matched_sec:
-                continue
-        for item in items_to_route:
-            if is_placeholder:
-                continue
-            low = item.lower()
-            placed = False
-            for name, hints in canvas_order:
-                if any(h in low for h in hints):
-                    if item not in blocks[name]:
-                        blocks[name].append(item)
-                    placed = True
-                    break
-            if not placed and len(other_notes) < 4:
-                other_notes.append(item)
-        base.update({"canvas_blocks": blocks, "other_notes": other_notes})
+        base.update(_extract_bmc_zones(parsed, is_placeholder))
         return base
 
     if mod.slug == "market-analysis":
@@ -928,145 +1402,21 @@ def build_module_structured_view(
         return base
 
     if mod.slug == "competitor-analysis":
-        comp_rows: list[dict[str, Any]] = []
-        if parsed["tables"]:
-            for r in parsed["tables"][0]["rows"]:
-                comp_rows.append(
-                    {
-                        "name": r[0],
-                        "strength": r[1] if len(r) > 1 else "—",
-                        "gap": r[2] if len(r) > 2 else "To verify",
-                        "is_proposal": project.title.lower() in r[0].lower(),
-                    }
-                )
-        elif not is_placeholder:
-            for kv in parsed["kv_items"]:
-                comp_rows.append(
-                    {
-                        "name": kv["label"],
-                        "strength": "Existing workaround / option",
-                        "gap": kv["value"],
-                        "is_proposal": False,
-                    }
-                )
-        diff_hyp = ""
-        for kv in parsed["kv_items"]:
-            if any(w in kv["label"].lower() for w in ("different", "positioning", "hypothesis", "edge")):
-                diff_hyp = kv["value"]
-        if not diff_hyp and parsed["paragraphs"]:
-            diff_hyp = parsed["paragraphs"][-1]
-        base.update({"competitor_rows": comp_rows, "differentiation_hypothesis": diff_hyp})
+        base.update(_extract_market_and_competitors(project, content, parsed, is_placeholder))
         return base
 
     if mod.slug == "idea-validation":
-        kv_map = {k["label"].lower(): k["value"] for k in parsed["kv_items"]}
-        experiments: list[dict[str, str]] = []
-        if parsed["tables"]:
-            for idx_r, r in enumerate(parsed["tables"][0]["rows"], start=1):
-                experiments.append(
-                    {
-                        "id": f"E{idx_r}",
-                        "hypothesis": r[0],
-                        "method": r[1] if len(r) > 1 else "Focused test",
-                        "criterion": r[2] if len(r) > 2 else "Define pass threshold",
-                        "result": r[3] if len(r) > 3 else "Not tested",
-                        "decision": r[4] if len(r) > 4 else "Pending",
-                    }
-                )
-        elif not is_placeholder:
-            hyp = kv_map.get("hypothesis") or (parsed["bullets"][0] if parsed["bullets"] else "")
-            test_method = kv_map.get("test") or kv_map.get("experiment") or "Interview 10–15 target users"
-            crit = kv_map.get("success criterion") or kv_map.get("criterion") or "Document explicit pass/fail criteria in Markdown"
-            res_text = kv_map.get("result") or "Not tested"
-            if hyp:
-                experiments.append(
-                    {
-                        "id": "E1",
-                        "hypothesis": hyp,
-                        "method": test_method,
-                        "criterion": crit,
-                        "result": res_text,
-                        "decision": "Pending evidence",
-                    }
-                )
+        experiments = _extract_experiments_list(parsed, is_placeholder)
         base.update({"experiments": experiments, "spotlight": experiments[0] if experiments else None})
         return base
 
     if mod.slug == "customer-interviews":
-        script_questions: list[str] = []
-        interview_logs: list[dict[str, str]] = []
-        for sec_name, lines in parsed["sections"].items():
-            low = sec_name.lower()
-            if any(k in low for k in ("finding", "log", "notes", "insight")):
-                for line in lines:
-                    if "no interviews recorded" not in line.lower():
-                        interview_logs.append({"section": sec_name, "summary": line})
-            else:
-                for line in lines:
-                    if not is_placeholder and len(script_questions) < 10:
-                        script_questions.append(line)
-        if not script_questions and not is_placeholder:
-            script_questions = (parsed["numbered"] or parsed["bullets"])[:10]
+        script_questions, interview_logs = _extract_interviews_parts(parsed, is_placeholder)
         base.update({"script_questions": script_questions, "findings": interview_logs})
         return base
 
-    if mod.slug == "technology-stack":
-        stack_rows: list[dict[str, str]] = []
-        if parsed["tables"]:
-            for r in parsed["tables"][0]["rows"]:
-                stack_rows.append(
-                    {
-                        "layer": r[0],
-                        "choice": r[1] if len(r) > 1 else "—",
-                        "reason": r[2] if len(r) > 2 else "",
-                    }
-                )
-        elif not is_placeholder:
-            for kv in parsed["kv_items"]:
-                parts = kv["value"].split(",", 1)
-                stack_rows.append(
-                    {
-                        "layer": kv["label"],
-                        "choice": parts[0].strip(),
-                        "reason": kv["value"],
-                    }
-                )
-        kv_low = {r["layer"].lower(): r["choice"] for r in stack_rows}
-        base.update(
-            {
-                "stack_rows": stack_rows,
-                "frontend_node": kv_low.get("frontend", "Web templates / UI"),
-                "backend_node": kv_low.get("backend", kv_low.get("api", "Python FastAPI")),
-                "database_node": kv_low.get("database", kv_low.get("hosting", "PostgreSQL / Free tier")),
-            }
-        )
-        return base
-
-    if mod.slug == "mvp-scope":
-        build_now: list[str] = []
-        later: list[str] = []
-        out_of_scope: list[str] = []
-        for sec, lines in parsed["sections"].items():
-            low = sec.lower()
-            if any(k in low for k in ("out of scope", "won't", "exclude", "not in")):
-                out_of_scope.extend(lines)
-            elif any(k in low for k in ("later", "next", "phase 2", "backlog")):
-                later.extend(lines)
-            elif not is_placeholder:
-                build_now.extend(lines)
-        if not build_now and not is_placeholder:
-            build_now = parsed["bullets"][:6]
-        base.update(
-            {
-                "build_now": build_now[:6],
-                "later": later[:6],
-                "out_of_scope": out_of_scope[:6],
-                "pilot_goal": next(
-                    (k["value"] for k in parsed["kv_items"] if "goal" in k["label"].lower()),
-                    project.one_liner or "Validate core user workflow before adding scope.",
-                ),
-            }
-        )
+    if mod.slug in {"technology-stack", "mvp-scope"}:
+        base.update(_extract_mvp_and_stack(project, parsed, is_placeholder))
         return base
 
     if mod.slug == "financial-planning":
@@ -1085,72 +1435,15 @@ def build_module_structured_view(
         return base
 
     if mod.slug == "marketing-launch-plan":
-        channels: list[dict[str, str]] = []
-        if parsed["tables"]:
-            for r in parsed["tables"][0]["rows"]:
-                channels.append(
-                    {
-                        "channel": r[0],
-                        "action": r[1] if len(r) > 1 else "—",
-                        "metric": r[2] if len(r) > 2 else "Track response rate",
-                    }
-                )
-        elif not is_placeholder:
-            for kv in parsed["kv_items"]:
-                channels.append(
-                    {
-                        "channel": kv["label"],
-                        "action": kv["value"],
-                        "metric": "Measure signups / repeat visits",
-                    }
-                )
-            for b in parsed["bullets"]:
-                if not any(b.startswith(k["label"] + ":") for k in parsed["kv_items"]):
-                    channels.append({"channel": "Launch step", "action": b, "metric": "Pilot learning"})
-        launch_msg = next(
-            (k["value"] for k in parsed["kv_items"] if "message" in k["label"].lower()),
-            project.one_liner or "Clear single-sentence value proposition for pilot users.",
-        )
-        base.update({"channels": channels[:6], "launch_message": launch_msg})
+        base.update(_extract_launch_plan(project, parsed, is_placeholder))
         return base
 
     if mod.slug == "execution-roadmap":
-        milestones: list[dict[str, Any]] = []
-        if not is_placeholder:
-            for chk in parsed["checklists"]:
-                milestones.append(
-                    {
-                        "step": len(milestones) + 1,
-                        "title": chk["text"],
-                        "criteria": [],
-                        "status": "Done" if chk["done"] else "Planned",
-                    }
-                )
-            if not milestones:
-                for kv in parsed["kv_items"]:
-                    milestones.append(
-                        {
-                            "step": len(milestones) + 1,
-                            "title": kv["label"],
-                            "criteria": [kv["value"]],
-                            "status": "Done" if "done" in kv["value"].lower() else "Planned",
-                        }
-                    )
-            if not milestones:
-                for line in parsed["bullets"] + parsed["numbered"]:
-                    milestones.append(
-                        {
-                            "step": len(milestones) + 1,
-                            "title": line,
-                            "criteria": [],
-                            "status": "Planned",
-                        }
-                    )
-        base.update({"milestones": milestones[:8]})
+        base.update({"milestones": _extract_roadmap_milestones(parsed, is_placeholder)})
         return base
 
     if mod.slug == "startup-blueprint":
-        _, interviews_md = _find_first_module(project, "customer-interviews")
+        _, interviews_md = _find_interview_module_and_md(project)
         findings = _has_interview_findings(interviews_md)
         outdated_count = sum(1 for m in project.modules if m.is_outdated)
         _, mvp_md = _find_first_module(project, "mvp-scope")
@@ -1161,22 +1454,10 @@ def build_module_structured_view(
         val_parsed = _parse_markdown_blocks(val_md)
         plan_rows = [
             {"label": "Product", "value": f"{project.title} — {project.one_liner or 'Draft project'}"},
-            {
-                "label": "MVP",
-                "value": (mvp_parsed["bullets"][0] if mvp_parsed["bullets"] and not _is_placeholder_content(mvp_md) else "Pending MVP Scope"),
-            },
-            {
-                "label": "Business Model",
-                "value": (bmc_parsed["bullets"][0] if bmc_parsed["bullets"] and not _is_placeholder_content(bmc_md) else "Pending Business Model Canvas"),
-            },
-            {
-                "label": "Validation Plan",
-                "value": (val_parsed["bullets"][0] if val_parsed["bullets"] and not _is_placeholder_content(val_md) else "Pending Idea Validation"),
-            },
-            {
-                "label": "Evidence Status",
-                "value": f"{len(findings)} logged interview note(s)" if findings else "Untested (no logged interviews yet)",
-            },
+            {"label": "MVP", "value": (mvp_parsed["bullets"][0] if mvp_parsed["bullets"] and not _is_placeholder_content(mvp_md) else "Pending MVP Scope")},
+            {"label": "Business Model", "value": (bmc_parsed["bullets"][0] if bmc_parsed["bullets"] and not _is_placeholder_content(bmc_md) else "Pending Business Model")},
+            {"label": "Validation Plan", "value": (val_parsed["bullets"][0] if val_parsed["bullets"] and not _is_placeholder_content(val_md) else "Pending Validation")},
+            {"label": "Evidence Status", "value": f"{len(findings)} logged interview note(s)" if findings else "Untested (0 interviews logged yet)"},
         ]
         base.update(
             {
@@ -1184,12 +1465,7 @@ def build_module_structured_view(
                 "validation_status": "With interviews" if findings else "Untested",
                 "outdated_count": outdated_count,
                 "plan_rows": plan_rows,
-                "toc": [
-                    "1. Executive Summary",
-                    "2. The Plan at a Glance",
-                    "3. Evidence & Next Action",
-                    "4. Supporting Modules",
-                ],
+                "toc": ["1. Executive Summary", "2. The Plan at a Glance", "3. Evidence & Next Action", "4. Supporting Modules"],
             }
         )
         return base
@@ -1220,73 +1496,176 @@ def build_module_structured_view(
     return base
 
 
+def build_derived_blueprint(
+    project: Project,
+    module_entries: dict[str, dict[str, Any]],
+    core_progress: dict[str, Any],
+    interview_findings: list[dict[str, str]],
+    next_action: dict[str, Any],
+) -> dict[str, Any]:
+    """Derive a read-only Executive Blueprint directly from current project modules and facts."""
+    plan_rows: list[dict[str, str]] = []
+    for num, canonical_slug, label in CORE_WORKFLOW_META:
+        candidates = CANONICAL_COMPAT_GROUPS.get(canonical_slug, (canonical_slug,))
+        chosen_entry = next((module_entries[s] for s in candidates if s in module_entries), None)
+        summary_val = "Pending generation or edit"
+        slug_link = canonical_slug
+        if chosen_entry is not None:
+            mod = chosen_entry["module"]
+            slug_link = mod.slug
+            ver = chosen_entry["active_version"]
+            content = ver.content_markdown if ver else ""
+            if not chosen_entry["is_placeholder"]:
+                parsed = _parse_markdown_blocks(content)
+                summary_val = (
+                    (parsed["bullets"][0] if parsed["bullets"] else None)
+                    or (parsed["paragraphs"][0] if parsed["paragraphs"] else None)
+                    or smart_truncate(_clean_md_inline(content, max_length=180), 160)
+                )
+        plan_rows.append(
+            {
+                "num": num,
+                "label": label,
+                "slug": slug_link,
+                "value": _clean_md_inline(summary_val, max_length=200),
+            }
+        )
+
+    outdated_count = sum(1 for m in project.modules if m.is_outdated)
+    return {
+        "executive_summary": _clean_md_inline(
+            project.summary or project.one_liner or f"Startup blueprint for {project.title}.",
+            max_length=500,
+        ),
+        "core_completed": core_progress["completed"],
+        "core_total": core_progress["total"],
+        "core_percent": core_progress["percent"],
+        "validation_status": (
+            f"{len(interview_findings)} logged interview note(s)"
+            if interview_findings
+            else "Untested (0 interviews logged)"
+        ),
+        "outdated_count": outdated_count,
+        "next_action": next_action,
+        "plan_rows": plan_rows,
+    }
+
+
 def build_project_workspace_context(
     project: Project,
     active_module: ProjectModule | None,
     *,
     view_mode: str = "module",
+    paired_modules: list[ProjectModule] | None = None,
+    canonical_slot: str | None = None,
     linked_threads: list[ChatThread] | None = None,
     recent_threads: list[ChatThread] | None = None,
     compare_a: int | None = None,
     compare_b: int | None = None,
 ) -> dict[str, Any]:
-    """Assemble full structured context for the P3 project workspace without altering DB schema."""
+    """Assemble full structured context for the 7-module workspace with 14-module compatibility."""
     threads = linked_threads or []
     recent = recent_threads or []
     by_slug = {m.slug: m for m in project.modules}
+    core_progress = compute_project_core_progress(project)
+    slot_num_by_slug = {slug: num for num, slug, _title in CORE_WORKFLOW_META}
+    slot_title_by_slug = {slug: title for _num, slug, title in CORE_WORKFLOW_META}
 
-    # Sidebar module stage groups + searchable plain text
+    # Build searchable entries for every stored module (never discarding legacy data)
     module_entries: dict[str, dict[str, Any]] = {}
     for idx, mod in enumerate(project.modules, start=1):
         ver = _active_version_for(mod)
         content = ver.content_markdown if ver else ""
         search_blob = _clean_md_inline(f"{mod.title} {mod.slug} {content}", max_length=1200).lower()
+        c_slot = LEGACY_TO_CANONICAL_SLUG.get(mod.slug)
         module_entries[mod.slug] = {
             "module": mod,
-            "number": idx,
+            "number": slot_num_by_slug.get(c_slot or "", f"{idx:02d}"),
+            "display_title": slot_title_by_slug.get(c_slot or "", mod.title)
+            if core_progress["is_legacy"] and c_slot
+            else mod.title,
             "active_version": ver,
             "is_placeholder": _is_placeholder_content(content),
             "search_blob": search_blob,
+            "canonical_slot": c_slot,
         }
 
+    # 3 core workflow stage groups (Discover, Validate, Build & Launch)
     stage_groups: list[dict[str, Any]] = []
-    used_slugs: set[str] = set()
-    for stage_key, stage_label, slugs in STAGE_DEFINITION:
-        stage_mods = []
-        for s in slugs:
-            if s in module_entries:
-                stage_mods.append(module_entries[s])
-                used_slugs.add(s)
+    primary_used_slugs: set[str] = set()
+    for stage_key, stage_label, canonical_slugs in STAGE_DEFINITION:
+        stage_mods: list[dict[str, Any]] = []
+        for cslug in canonical_slugs:
+            candidates = CANONICAL_COMPAT_GROUPS.get(cslug, (cslug,))
+            primary_slug = next((s for s in candidates if s in module_entries), None)
+            if primary_slug is not None:
+                entry = dict(module_entries[primary_slug])
+                entry["number"] = slot_num_by_slug[cslug]
+                entry["display_title"] = slot_title_by_slug[cslug]
+                # Combine search blob of paired legacy modules so sidebar search finds both
+                paired_blobs = [
+                    module_entries[s]["search_blob"]
+                    for s in candidates
+                    if s in module_entries and s != primary_slug
+                ]
+                if paired_blobs:
+                    entry["search_blob"] = " ".join([entry["search_blob"], *paired_blobs])
+                stage_mods.append(entry)
+                primary_used_slugs.add(primary_slug)
         if stage_mods:
             stage_groups.append({"key": stage_key, "label": stage_label, "modules": stage_mods})
 
-    custom_mods = [
+    optional_and_custom_mods = [
         module_entries[m.slug]
         for m in project.modules
-        if m.is_custom or m.slug not in used_slugs
+        if (m.is_custom or m.slug in OPTIONAL_PRESET_SLUGS) and m.slug not in primary_used_slugs
     ]
-    if custom_mods:
-        stage_groups.append({"key": "custom", "label": "Custom Modules", "modules": custom_mods})
+    if optional_and_custom_mods:
+        stage_groups.append(
+            {"key": "optional", "label": "Optional & Custom", "modules": optional_and_custom_mods}
+        )
 
-    # Memory summary from real project overview, knowledge chunks, and linked thread facts
+    optional_slugs_used = {e["module"].slug for e in optional_and_custom_mods}
+    legacy_archive_mods = []
+    for m in project.modules:
+        if (
+            not m.is_custom
+            and m.slug not in primary_used_slugs
+            and m.slug not in optional_slugs_used
+        ):
+            entry = dict(module_entries[m.slug])
+            if m.slug == "chatbot":
+                entry["display_title"] = "Discovery Summary (Legacy)"
+            legacy_archive_mods.append(entry)
+
+    # Project memory summary from real overview, discovery transcript, and linked thread facts
     memory_facts: list[dict[str, str]] = []
     if project.one_liner:
-        memory_facts.append({"label": "Core concept", "value": project.one_liner})
+        memory_facts.append(
+            {"label": "Core concept", "value": _clean_md_inline(project.one_liner, max_length=180)}
+        )
     for t in threads[:2]:
         for k, v in (t.collected_facts_json or {}).items():
             if v and len(memory_facts) < 5:
                 memory_facts.append(
                     {
-                        "label": sanitize_plain_text(k.replace("_", " ").title(), max_length=40),
-                        "value": sanitize_plain_text(str(v), max_length=180),
+                        "label": _clean_md_inline(k.replace("_", " ").title(), max_length=40),
+                        "value": _clean_md_inline(str(v), max_length=180),
                     }
                 )
+    memory_label_map = {
+        "discovery_transcript": "Discovery notes",
+        "discovery_sync": "Synced discovery brief",
+    }
     for chunk in (project.knowledge_chunks or [])[:3]:
         if len(memory_facts) < 6 and chunk.source_label != "project_overview":
+            friendly_label = memory_label_map.get(
+                chunk.source_label,
+                _clean_md_inline(chunk.source_label.replace("_", " ").title(), max_length=40),
+            )
             memory_facts.append(
                 {
-                    "label": sanitize_plain_text(chunk.source_label.replace("_", " ").title(), max_length=40)
-                    + (" (External)" if chunk.is_untrusted_external else ""),
+                    "label": friendly_label + (" (External)" if chunk.is_untrusted_external else ""),
                     "value": _clean_md_inline(chunk.content_text, max_length=180),
                 }
             )
@@ -1295,13 +1674,14 @@ def build_project_workspace_context(
     outdated_mods = [m for m in project.modules if m.is_outdated]
     placeholder_mods: list[ProjectModule] = []
     for m in project.modules:
-        if m.is_custom:
+        if m.is_custom or m.slug in LEGACY_ARCHIVE_SLUGS:
             continue
         ver_m = _active_version_for(m)
         if _is_placeholder_content(ver_m.content_markdown if ver_m is not None else ""):
             placeholder_mods.append(m)
-    _, interviews_md = _find_first_module(project, "customer-interviews")
+    interview_mod, interviews_md = _find_interview_module_and_md(project)
     interview_findings = _has_interview_findings(interviews_md)
+    interviews_slug = interview_mod.slug if interview_mod else "validation-interviews"
 
     if outdated_mods:
         target = outdated_mods[0]
@@ -1322,17 +1702,23 @@ def build_project_workspace_context(
     elif not interview_findings:
         next_action = {
             "title": "Conduct first 15 customer interviews",
-            "reason": "No interview findings are logged yet; talk to ~15 target users to validate problem frequency and seat-finding pain before building.",
-            "target_slug": "customer-interviews",
-            "cta": "Prepare customer interviews",
+            "reason": "No interview findings are logged yet; talk to ~15 target users to validate problem frequency before building.",
+            "target_slug": interviews_slug,
+            "cta": "Prepare interviews",
         }
     else:
         next_action = {
             "title": "Review Startup Blueprint & export snapshot",
             "reason": "Core modules and interview notes are populated—verify alignment across sections.",
-            "target_slug": "startup-blueprint",
-            "cta": "Open Startup Blueprint",
+            "target_slug": "blueprint",
+            "cta": "Open Blueprint",
         }
+
+    # Global Ask AI fallback target module (used when viewing Blueprint or Full Document)
+    chat_target_module = active_module or next(
+        (by_slug[s] for s in CANONICAL_COMPAT_GROUPS["idea-customer"] if s in by_slug),
+        project.modules[0] if project.modules else None,
+    )
 
     # Active module detailed state
     active_state: dict[str, Any] = {}
@@ -1397,9 +1783,27 @@ def build_project_workspace_context(
             }
         )
 
+    blueprint = build_derived_blueprint(
+        project, module_entries, core_progress, interview_findings, next_action
+    )
+
     return {
         "view_mode": view_mode,
+        "core_progress": core_progress,
         "stage_groups": stage_groups,
+        "legacy_archive_mods": legacy_archive_mods,
+        "paired_modules": paired_modules or [],
+        "canonical_slot": canonical_slot,
+        "canonical_slot_title": slot_title_by_slug.get(canonical_slot or "", ""),
+        "canonical_slot_num": slot_num_by_slug.get(canonical_slot or "", ""),
+        "has_financial_planning": "financial-planning" in by_slug,
+        "default_module_slug": (
+            "idea-customer"
+            if "idea-customer" in by_slug
+            else (next((m.slug for m in project.modules), "idea-customer"))
+        ),
+        "chat_target_module": chat_target_module,
+        "blueprint": blueprint,
         "memory_facts": memory_facts,
         "next_action": next_action,
         "active_state": active_state,

@@ -15,6 +15,7 @@ from app.security.middleware import SESSION_COOKIE_NAME
 from app.security.rate_limit import rate_limiter
 from app.security.sanitizer import render_safe_markdown
 from app.services.auth import get_user_from_session_token
+from app.services.email import get_email_delivery_status
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -82,13 +83,20 @@ def base_template_context(
     user: User | None = None,
     **extra: Any,
 ) -> dict[str, Any]:
-    """Build standard template context including CSRF token, CSP nonce, and theme."""
-    is_landing = request.url.path == "/"
-    is_auth = request.url.path.startswith("/auth")
-    default_theme = "light" if (is_landing or is_auth) else "dark"
+    """Build standard template context including CSRF token, CSP nonce, theme, and shell state."""
+    path = request.url.path
+    is_landing = path == "/"
+    is_auth = path.startswith("/auth")
+    is_public_legal = path in {"/privacy", "/terms", "/contact"}
+    is_app_shell = bool(
+        user is not None and not is_landing and not is_auth and not is_public_legal
+    )
+    default_theme = "light" if (is_landing or is_auth or is_public_legal) else "dark"
     theme = user.theme_preference if user else request.cookies.get("vl_theme", default_theme)
     if theme not in {"dark", "light"}:
         theme = default_theme
+    email_info = get_email_delivery_status(settings)
+    can_deliver_email = bool(email_info["live_delivery"] or email_info["provider"] == "console")
     ctx: dict[str, Any] = {
         "request": request,
         "settings": settings,
@@ -96,8 +104,13 @@ def base_template_context(
         "theme": theme,
         "is_landing": is_landing,
         "is_auth": is_auth,
+        "is_public_legal": is_public_legal,
+        "is_app_shell": is_app_shell,
+        "shell_nav": {"projects": [], "threads": []},
         "csrf_token": getattr(request.state, "csrf_token", ""),
         "csp_nonce": getattr(request.state, "csp_nonce", ""),
+        "email_delivery_available": can_deliver_email,
+        "email_delivery_info": email_info,
     }
     ctx.update(extra)
     return ctx

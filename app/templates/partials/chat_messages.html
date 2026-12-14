@@ -11,7 +11,7 @@
         {% set total_q = msg.questions_json|length %}
         <div class="p2-question-stepper" data-question-stepper data-q-total="{{ total_q }}">
           <div class="p2-question-head">
-            <span class="badge badge-mint" data-q-counter>Question 1 of {{ total_q }}</span>
+            <span class="badge badge-mint mono" data-q-counter>Question 1 of {{ total_q }}</span>
             {% if total_q > 1 %}
               <div class="p2-q-nav">
                 <button type="button" class="btn btn-sm" data-q-prev aria-label="Previous question" disabled>‹ Prev</button>
@@ -38,7 +38,7 @@
       {% endif %}
 
       {% if msg.suggested_options_json %}
-        <div class="option-chips" role="group" aria-label="Suggested directions">
+        <div class="option-chips" role="group" aria-label="Suggested options">
           {% for opt in msg.suggested_options_json %}
             <button type="button" class="option-chip-btn" data-fill-message="{{ opt }}">
               {{ opt }}
@@ -52,14 +52,22 @@
 
 {% if hx_oob %}
   <h1 id="chat-thread-title" hx-swap-oob="outerHTML">{{ thread.title }}</h1>
-  <span id="chat-sidebar-title-{{ thread.id }}" class="p2-thread-title" hx-swap-oob="outerHTML">{{ thread.title }}</span>
+  <span id="chat-sidebar-title-{{ thread.id }}" class="app-recent-title" hx-swap-oob="outerHTML">{{ thread.title }}</span>
   {% if recommendation is defined %}
+    {% set oob_facts = thread.collected_facts_json or {} %}
+    {% set oob_count = (1 if oob_facts.get('idea') else 0) + (1 if oob_facts.get('problem') else 0) + (1 if oob_facts.get('target_customer') else 0) + (1 if oob_facts.get('key_assumption') else 0) %}
     <div id="chat-recommendation-box" class="p2-rec-box {{ 'is-ready' if recommendation.ready else '' }}" hx-swap-oob="outerHTML">
-      <span class="badge {{ 'badge-mint' if recommendation.ready else '' }}">
-        {{ "Ready" if recommendation.ready else "Discovery" }}
-      </span>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+        <span class="badge {{ 'badge-mint' if recommendation.ready else '' }}">
+          {{ "Info ready" if recommendation.ready else "Gathering context" }}
+        </span>
+        <span class="mono" style="font-size:0.74rem;color:var(--text-muted);">{{ oob_count }}/4 brief fields</span>
+      </div>
       <h2>{{ recommendation.title }}</h2>
       <p>{{ recommendation.reason }}</p>
+      <p style="margin-top:0.35rem;font-size:0.76rem;color:var(--text-muted);">
+        Measures discovery information gathered so far — not market validation.
+      </p>
     </div>
   {% endif %}
   {% set facts = thread.collected_facts_json or {} %}

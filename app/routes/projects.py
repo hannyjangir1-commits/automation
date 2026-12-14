@@ -30,6 +30,7 @@ from app.services.modules import (
     list_custom_templates,
     regenerate_module,
     rename_custom_module,
+    resolve_project_module,
     select_module_version,
     toggle_module_sources,
 )
@@ -42,6 +43,7 @@ from app.services.projects import (
     export_project_data,
     get_owned_project,
     list_project_threads,
+    load_shell_navigation,
     toggle_pin_project,
     unarchive_project,
 )
@@ -80,7 +82,7 @@ async def create_project_route(
 async def project_workspace(
     request: Request,
     project_id: str,
-    module: str = Query(default="startup-idea"),
+    module: str = Query(default="idea-customer"),
     compare_a: int | None = Query(default=None),
     compare_b: int | None = Query(default=None),
     notice: str = Query(default=""),
@@ -89,7 +91,7 @@ async def project_workspace(
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ) -> Response:
-    """Render project workspace with 14 built-in + custom modules and independent versioning."""
+    """Render project workspace with 7 core workflow modules, optional/custom modules, Blueprint, and 14-module compatibility."""
     try:
         project = await get_owned_project(db, user.id, project_id, with_modules=True)
     except ProjectRuleError:
@@ -98,17 +100,19 @@ async def project_workspace(
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
-    view_mode = "full-document" if module == "full-document" else "module"
-    active_module = next((m for m in project.modules if m.slug == module), None)
-    if active_module is None and project.modules:
-        active_module = project.modules[0]
+    view_mode, active_module, paired_modules, canonical_slot = resolve_project_module(
+        project, module
+    )
 
     custom_templates = await list_custom_templates(db, user.id)
     linked_threads, recent_threads = await list_project_threads(db, user.id, project.id)
+    shell_nav = await load_shell_navigation(db, user.id)
     workspace = build_project_workspace_context(
         project,
         active_module,
         view_mode=view_mode,
+        paired_modules=paired_modules,
+        canonical_slot=canonical_slot,
         linked_threads=linked_threads,
         recent_threads=recent_threads,
         compare_a=compare_a,
@@ -124,6 +128,7 @@ async def project_workspace(
             project=project,
             active_module=active_module,
             custom_templates=custom_templates,
+            shell_nav=shell_nav,
             max_versions=MAX_MODULE_VERSIONS,
             workspace=workspace,
             notice=notice,
@@ -265,8 +270,9 @@ async def export_project_route(
 async def create_custom_module_route(
     request: Request,
     project_id: str,
-    title: str = Form(...),
+    title: str = Form(""),
     prompt_instruction: str = Form(""),
+    preset: str = Form(""),
     save_as_template: bool = Form(False),
     allow_live_research: bool = Form(True),
     user: User = Depends(require_user),
@@ -285,6 +291,7 @@ async def create_custom_module_route(
             save_as_template=save_as_template,
             allow_live_research=allow_live_research,
             show_sources=False,
+            preset=preset.strip().lower(),
         )
     except (ProjectRuleError, ModuleRuleError) as exc:
         return RedirectResponse(
@@ -292,7 +299,7 @@ async def create_custom_module_route(
             status_code=status.HTTP_303_SEE_OTHER,
         )
     return RedirectResponse(
-        url=f"/projects/{project_id}?module={mod.slug}&notice=Custom+module+created",
+        url=f"/projects/{project_id}?module={mod.slug}&notice={quote_plus(f'{mod.title} added')}",
         status_code=status.HTTP_303_SEE_OTHER,
     )
 

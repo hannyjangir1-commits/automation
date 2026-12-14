@@ -12,7 +12,7 @@ from app.models import (
     ProjectKnowledgeChunk,
     ProjectModule,
 )
-from app.security.sanitizer import sanitize_plain_text
+from app.security.sanitizer import sanitize_plain_text, strip_markdown_plain
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -49,6 +49,8 @@ async def _count_user_projects(
 async def list_user_projects(
     db: AsyncSession,
     user_id: str,
+    *,
+    with_modules: bool = False,
 ) -> tuple[list[Project], list[Project]]:
     """Return (working_projects, archived_projects) with pinned first then recently updated."""
     stmt = (
@@ -60,11 +62,58 @@ async def list_user_projects(
             Project.updated_at.desc(),
         )
     )
+    if with_modules:
+        stmt = stmt.options(
+            selectinload(Project.modules).selectinload(ProjectModule.versions),
+        )
     result = await db.execute(stmt)
     all_projects = list(result.scalars().all())
     working = [p for p in all_projects if p.status == "working"]
     archived = [p for p in all_projects if p.status == "archived"]
     return working, archived
+
+
+async def load_shell_navigation(
+    db: AsyncSession,
+    user_id: str,
+    *,
+    limit: int = 5,
+) -> dict[str, list[dict[str, Any]]]:
+    """Return pinned-first recent working projects and recent discovery threads for the shared sidebar."""
+    proj_res = await db.execute(
+        select(Project)
+        .where(Project.user_id == user_id, Project.status == "working")
+        .order_by(
+            Project.is_pinned.desc(),
+            Project.pinned_at.desc(),
+            Project.updated_at.desc(),
+        )
+        .limit(limit)
+    )
+    thread_res = await db.execute(
+        select(ChatThread)
+        .where(ChatThread.user_id == user_id)
+        .order_by(ChatThread.updated_at.desc())
+        .limit(limit)
+    )
+    return {
+        "projects": [
+            {
+                "id": p.id,
+                "title": p.title,
+                "is_pinned": p.is_pinned,
+            }
+            for p in proj_res.scalars().all()
+        ],
+        "threads": [
+            {
+                "id": t.id,
+                "title": t.title,
+                "project_id": t.project_id,
+            }
+            for t in thread_res.scalars().all()
+        ],
+    }
 
 
 async def get_owned_project(
@@ -127,7 +176,7 @@ async def create_project_with_builtin_modules(
     is_seed: bool = False,
     pin: bool = False,
 ) -> Project:
-    """Create a working project with all 14 built-in modules initialized at v1."""
+    """Create a working project with all 7 core workflow modules initialized at v1."""
     working_count = await _count_user_projects(db, user_id, status="working")
     if working_count >= MAX_WORKING_PROJECTS:
         raise ProjectRuleError(
@@ -397,9 +446,7 @@ def extract_assumptions_from_text(text: str, *, limit: int = 8) -> list[str]:
         if not line or line.startswith("#") or line.startswith("---"):
             continue
         cleaned = re.sub(r"^[-*•\d.)\s\[\]xX]+", "", line)
-        cleaned = re.sub(r"\*\*([^*]+)\*\*", r"\1", cleaned)
-        cleaned = re.sub(r"__([^_]+)__", r"\1", cleaned)
-        cleaned = sanitize_plain_text(cleaned, max_length=220)
+        cleaned = strip_markdown_plain(cleaned, max_length=220)
         if len(cleaned) < 10:
             continue
         lower = cleaned.lower()
@@ -455,9 +502,9 @@ async def export_project_data(
 
         mod_sources = [
             {
-                "title": sanitize_plain_text(str(src.get("title", "")), max_length=200),
+                "title": strip_markdown_plain(str(src.get("title", "")), max_length=200),
                 "url": str(src.get("url", "")),
-                "source": sanitize_plain_text(str(src.get("source", "")), max_length=80),
+                "source": strip_markdown_plain(str(src.get("source", "")), max_length=80),
             }
             for src in (mod.source_links_json or [])
             if isinstance(src, dict) and src.get("url")
@@ -531,6 +578,20 @@ async def export_project_data(
             md_lines.append(f"- [{src['source']}] {src['title']} — {src['url']}")
         md_lines.append("")
 
+    # Include derived executive summary snapshot in exports alongside stored modules
+    blueprint_summary = {
+        "title": f"{project.title} — Derived Executive Blueprint",
+        "summary": project.summary or project.one_liner,
+        "module_count": len(modules_json),
+        "populated_modules": sum(
+            1
+            for m in modules_json
+            if m["versions"]
+            and "not generated yet for"
+            not in str(m["versions"][-1].get("content_markdown", "")).lower()
+        ),
+    }
+
     payload: dict[str, Any] = {
         "exported_at": exported_at.isoformat(),
         "id": project.id,
@@ -541,6 +602,7 @@ async def export_project_data(
         "is_pinned": project.is_pinned,
         "created_at": project.created_at.isoformat(),
         "updated_at": project.updated_at.isoformat(),
+        "blueprint_summary": blueprint_summary,
         "open_assumptions": all_assumptions,
         "sources": all_sources,
         "modules": modules_json,

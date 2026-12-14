@@ -4,7 +4,13 @@ import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, Form, Query, Request, status
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import (
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
@@ -25,6 +31,7 @@ from app.services.auth import (
     revoke_all_user_sessions,
 )
 from app.services.email import get_email_delivery_status
+from app.services.projects import load_shell_navigation
 
 router = APIRouter()
 
@@ -33,6 +40,85 @@ router = APIRouter()
 async def healthz() -> JSONResponse:
     """Lightweight health check endpoint for Render/Cloudflare uptime monitoring."""
     return JSONResponse({"status": "ok", "service": "venturelume"})
+
+
+@router.get("/favicon.ico", include_in_schema=False)
+async def favicon_redirect() -> RedirectResponse:
+    """Serve the Venturelume SVG favicon cleanly."""
+    return RedirectResponse(url="/static/favicon.svg", status_code=status.HTTP_302_FOUND)
+
+
+@router.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
+async def robots_txt(settings: Settings = Depends(get_app_settings)) -> PlainTextResponse:
+    """Restrict search indexing to public landing and legal pages."""
+    return PlainTextResponse(
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /auth/\n"
+        "Disallow: /dashboard\n"
+        "Disallow: /chat\n"
+        "Disallow: /projects\n"
+        "Disallow: /templates\n"
+        "Disallow: /profile\n"
+        "Disallow: /guide\n"
+        f"Sitemap: {settings.app_base_url.rstrip('/')}/sitemap.xml\n"
+    )
+
+
+@router.get("/sitemap.xml", include_in_schema=False)
+async def sitemap_xml(settings: Settings = Depends(get_app_settings)) -> Response:
+    """Serve XML sitemap containing public indexable URLs only."""
+    base = settings.app_base_url.rstrip("/")
+    urls = [f"{base}/", f"{base}/privacy", f"{base}/terms", f"{base}/contact"]
+    body = "".join(f"<url><loc>{u}</loc></url>" for u in urls)
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f"{body}</urlset>"
+    )
+    return Response(content=xml, media_type="application/xml")
+
+
+@router.get("/privacy", response_class=HTMLResponse)
+async def privacy_page(
+    request: Request,
+    user: User | None = Depends(get_optional_user),
+    settings: Settings = Depends(get_app_settings),
+) -> HTMLResponse:
+    """Render public privacy overview page."""
+    return templates.TemplateResponse(
+        request,
+        "legal/privacy.html",
+        base_template_context(request, settings, user),
+    )
+
+
+@router.get("/terms", response_class=HTMLResponse)
+async def terms_page(
+    request: Request,
+    user: User | None = Depends(get_optional_user),
+    settings: Settings = Depends(get_app_settings),
+) -> HTMLResponse:
+    """Render public terms of use page."""
+    return templates.TemplateResponse(
+        request,
+        "legal/terms.html",
+        base_template_context(request, settings, user),
+    )
+
+
+@router.get("/contact", response_class=HTMLResponse)
+async def contact_page(
+    request: Request,
+    user: User | None = Depends(get_optional_user),
+    settings: Settings = Depends(get_app_settings),
+) -> HTMLResponse:
+    """Render public contact and feedback page."""
+    return templates.TemplateResponse(
+        request,
+        "legal/contact.html",
+        base_template_context(request, settings, user),
+    )
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -84,11 +170,13 @@ async def onboarding_guide(
     reopen: int = Query(default=0),
     email_status: str = Query(default=""),
     user: User = Depends(require_user),
+    db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ) -> Response:
-    """One-time guide with skip option and reopen-from-Profile support."""
+    """One-time guide with skip option and reopen-from-Settings/Guide support."""
     if user.has_seen_guide and not reopen:
         return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+    shell_nav = await load_shell_navigation(db, user.id)
     return templates.TemplateResponse(
         request,
         "guide.html",
@@ -99,6 +187,7 @@ async def onboarding_guide(
             reopened=bool(reopen),
             email_status=email_status,
             email_delivery_info=get_email_delivery_status(settings),
+            shell_nav=shell_nav,
         ),
     )
 
@@ -122,9 +211,11 @@ async def profile_page(
     notice: str = Query(default=""),
     error: str = Query(default=""),
     user: User = Depends(require_user),
+    db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ) -> HTMLResponse:
     """Render user profile, theme toggle, guide reopen, session invalidation, and account export/delete."""
+    shell_nav = await load_shell_navigation(db, user.id)
     return templates.TemplateResponse(
         request,
         "profile.html",
@@ -135,6 +226,7 @@ async def profile_page(
             notice=notice,
             error=error,
             email_delivery_info=get_email_delivery_status(settings),
+            shell_nav=shell_nav,
         ),
     )
 
@@ -166,7 +258,7 @@ async def logout_all_devices(
     """Invalidate all active sessions across devices."""
     await revoke_all_user_sessions(db, user.id)
     await db.commit()
-    resp = RedirectResponse(url="/auth/signin?notice=Signed+out+of+all+devices", status_code=303)
+    resp = RedirectResponse(url="/auth/signin?notice=signed_out_all", status_code=303)
     clear_session_cookie(resp)
     return resp
 

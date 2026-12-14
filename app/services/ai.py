@@ -16,7 +16,7 @@ from app.schemas import (
     ModuleChatAIOutput,
     ModuleSynthesisAIOutput,
 )
-from app.security.sanitizer import sanitize_plain_text
+from app.security.sanitizer import sanitize_plain_text, strip_markdown_plain
 from app.services.research import ResearchFinding
 from pydantic import BaseModel, ValidationError
 
@@ -32,6 +32,14 @@ _HF_ENDPOINT = "https://router.huggingface.co/v1/chat/completions"
 _DEEPSEEK_ENDPOINT = "https://api.deepseek.com/v1/chat/completions"
 
 MODULE_FORMAT_GUIDANCE: dict[str, str] = {
+    "idea-customer": "concept & core problem, target customer profile, current workarounds, top 3 assumptions to test, and recommended next step",
+    "market-competitors": "TAM/SAM/SOM illustrative assumptions with research gaps plus a competitor/workaround comparison matrix and differentiation hypothesis",
+    "business-model": "three-zone value flow board: How We Build (Key Partners, Key Activities, Key Resources), Core Value Engine (Value Propositions), Who We Serve (Customer Relationships, Channels, Customer Segments), and Economics Engine (Cost Structure, Revenue Hypothesis)",
+    "validation-interviews": "up to 3 structured experiment hypotheses (pass/fail criteria, Not tested status), a 4-5 question past-behavior interview script, and anonymized findings log (0 fabricated quotes)",
+    "mvp-tech-stack": "MVP Scope sections (## Build Now, ## Later, ## Out of Scope) plus Tech Architecture table (Frontend, Backend, Database, Skipped) and operational risks",
+    "execution-roadmap": "dependency-aware milestone phases with owner, status checklist (- [ ] / - [x]), target window, deliverables, and explicit go/no-go verification gate",
+    "launch-plan": "three-phase launch sequence (Phase 1, Phase 2, Phase 3), acquisition channels table (Channel | Action | Effort & Impact), launch message, and interactive checklist (- [ ] items)",
+    "financial-planning": "illustrative pilot budget table, confirmed revenue baseline, funding hypothesis, and unverified cost unknowns",
     "startup-idea": "one-page brief: concept, target user, problem, value proposition, assumptions, decision summary",
     "problem-target-customer": "customer segments and personas table with jobs, pains, gains, severity, frequency, and evidence gaps",
     "business-model-canvas": "a clear nine-block Strategyzer-style canvas with assumptions and evidence beside each block",
@@ -41,9 +49,7 @@ MODULE_FORMAT_GUIDANCE: dict[str, str] = {
     "customer-interviews": "Mom Test-inspired interview script, past-behaviour questions, observation log, and commitment signals",
     "technology-stack": "C4-inspired context/container/component view, technology decisions, trade-offs, security, and deployment",
     "mvp-scope": "core workflow, user stories, MoSCoW feature table, out-of-scope, acceptance criteria, success metrics, and timeline",
-    "financial-planning": "assumptions, pricing and revenue, monthly forecast, costs, burn, runway, unit economics, and scenarios",
     "marketing-launch-plan": "positioning, ICP, message, channels, launch stages, funnel metrics, checklist, and experiments",
-    "execution-roadmap": "dependency-aware phases and clickable-node-friendly work items with owner, effort, milestone, gate, resources, and progress status",
     "startup-blueprint": "decision-ready executive brief that summarizes the strongest conclusions and links the supporting modules",
     "chatbot": "conversation-ready project knowledge, decisions, assumptions, open questions, and next actions",
 }
@@ -527,13 +533,15 @@ class AIService:
                 ready_to_convert=len(facts) >= 2,
             )
 
+        topic_preview = strip_markdown_plain(facts.get("idea") or safe_input, max_length=64)
+        ack_prefix = f'Regarding "{topic_preview}": ' if topic_preview else ""
         if current_stage == "initial":
             questions = initial_pool[:desired_count]
             next_stage = "followup"
             ready = len(facts) >= 3
             msg = (
-                "Great starting point! Let's turn your technical context into clear startup blocks. "
-                "Answer what fits best, or use **Draft an answer** to review an assumption."
+                f"{ack_prefix}Let's organize your technical idea into clear startup building blocks. "
+                "Answer the question below, or use Draft an answer to review an editable suggestion."
             )
         else:
             extended_followup = followup_pool + initial_pool
@@ -542,8 +550,8 @@ class AIService:
             ready = len(facts) >= 2 or (intent is None and len(safe_input) >= 40)
             next_stage = "ready" if ready else "followup"
             msg = (
-                "That sharpens the picture. Answer the follow-up below, or convert to a structured "
-                "project workspace whenever you are ready."
+                f"{ack_prefix}That sharpens your brief. Answer the follow-up below, or convert to a structured "
+                "7-module workspace whenever you are ready."
             )
 
         return ChatTurnAIOutput(

@@ -1,103 +1,106 @@
 {% extends "base.html" %}
+{% from "partials/_icons.html" import icon %}
 {% block title %}Create Account — Venturelume{% endblock %}
 {% block content %}
-<section class="p1-auth-shell">
-  <div class="p1-auth-wave p1-auth-wave--left" aria-hidden="true"></div>
-  <div class="p1-auth-wave p1-auth-wave--right" aria-hidden="true"></div>
+<section class="auth-split-shell">
+  <div class="container auth-split-grid">
+    <div class="auth-form-col">
+      <div class="p1-auth-card">
+        <h1>Create Account</h1>
+        <p class="p1-auth-sub">Start turning a technical project into a structured plan.</p>
 
-  <div class="container p1-auth-center">
-    <div class="p1-auth-card">
-      <h1>Create Account</h1>
-      <p class="p1-auth-sub">Get started with Venturelume.</p>
+        {% if error %}
+          <div class="alert alert-error" role="alert" tabindex="-1" data-autofocus-error="true">{{ error }}</div>
+        {% endif %}
 
-      {% if error %}
-        <div class="alert alert-error" role="alert" tabindex="-1" data-autofocus-error="true">{{ error }}</div>
-      {% endif %}
+        <form method="post" action="/auth/signup" class="p1-auth-form" data-loading-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-      <form method="post" action="/auth/signup" class="p1-auth-form" data-loading-form>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-        <div class="form-group">
-          <label class="form-label" for="full_name">Full Name</label>
-          <input
-            class="input"
-            id="full_name"
-            name="full_name"
-            type="text"
-            required
-            maxlength="120"
-            value="{{ form_name }}"
-            autocomplete="name"
-            placeholder="e.g., Alex Carter"
-          >
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="email">Email</label>
-          <input
-            class="input"
-            id="email"
-            name="email"
-            type="email"
-            required
-            value="{{ form_email }}"
-            autocomplete="email"
-            spellcheck="false"
-            autocapitalize="none"
-            placeholder="you@university.edu"
-          >
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="password">Password</label>
-          <div class="p1-pw-wrap">
+          <div class="form-group">
+            <label class="form-label" for="full_name">Full Name</label>
             <input
-              class="input p1-pw-input"
-              id="password"
-              name="password"
-              type="password"
+              class="input"
+              id="full_name"
+              name="full_name"
+              type="text"
               required
-              minlength="8"
-              maxlength="128"
-              autocomplete="new-password"
-              aria-describedby="signup-pw-rules"
-              data-pw-checklist="signup-pw-rules"
-              placeholder="Create a password"
+              maxlength="120"
+              value="{{ form_name }}"
+              autocomplete="name"
+              placeholder="Your full name"
             >
-            <button
-              type="button"
-              class="p1-pw-toggle"
-              data-toggle-password="password"
-              aria-label="Show password"
-              aria-pressed="false"
-            >
-              Show
-            </button>
           </div>
 
-          <ul id="signup-pw-rules" class="p1-pw-checklist">
-            <li data-pw-rule="len">At least 8 characters</li>
-            <li data-pw-rule="upper">At least one uppercase letter (A–Z)</li>
-            <li data-pw-rule="lower">At least one lowercase letter (a–z)</li>
-            <li data-pw-rule="digit">At least one number (0–9)</li>
-            <li data-pw-rule="symbol">At least one symbol (e.g., !@#$%^&amp;*)</li>
-          </ul>
-        </div>
+          <div class="form-group">
+            <label class="form-label" for="email">Email</label>
+            <input
+              class="input"
+              id="email"
+              name="email"
+              type="email"
+              required
+              value="{{ form_email }}"
+              autocomplete="email"
+              spellcheck="false"
+              autocapitalize="none"
+              placeholder="founder@example.com"
+            >
+          </div>
 
-        <button type="submit" class="btn btn-primary btn-large p1-auth-submit" data-submit-loading="Creating account...">
-          Create Account
-        </button>
-      </form>
+          <div class="form-group">
+            <label class="form-label" for="password">Password</label>
+            <div class="p1-pw-wrap">
+              <input
+                class="input p1-pw-input"
+                id="password"
+                name="password"
+                type="password"
+                required
+                minlength="8"
+                maxlength="128"
+                autocomplete="new-password"
+                aria-describedby="signup-pw-rules"
+                data-pw-checklist="signup-pw-rules"
+                placeholder="Create a password"
+              >
+              <button
+                type="button"
+                class="p1-pw-toggle"
+                data-toggle-password="password"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <span data-pw-icon-show>{{ icon('eye', 16) }}</span>
+                <span data-pw-icon-hide hidden>{{ icon('eye-off', 16) }}</span>
+              </button>
+            </div>
 
-      {% if settings.google_oauth_enabled %}
-        <div class="p1-auth-divider"><span>or</span></div>
-        <a href="/auth/google/login" class="btn p1-auth-oauth">Continue with Google</a>
-      {% endif %}
+            <ul id="signup-pw-rules" class="p1-pw-checklist">
+              <li data-pw-rule="len">8+ chars</li>
+              <li data-pw-rule="upper">Uppercase (A–Z)</li>
+              <li data-pw-rule="lower">Lowercase (a–z)</li>
+              <li data-pw-rule="digit">Number (0–9)</li>
+              <li data-pw-rule="symbol">Symbol (!@#$%)</li>
+            </ul>
+          </div>
 
-      <p class="p1-auth-footer-link">
-        Already have an account? <a href="/auth/signin">Sign In</a>
-      </p>
+          <button type="submit" class="btn btn-primary btn-large p1-auth-submit" data-submit-loading="Creating account...">
+            Create Account
+          </button>
+        </form>
+
+        {% if settings.google_oauth_enabled %}
+          <div class="p1-auth-divider"><span>or</span></div>
+          <a href="/auth/google/login" class="btn p1-auth-oauth">Continue with Google</a>
+        {% endif %}
+
+        <p class="p1-auth-footer-link">
+          Already have an account? <a href="/auth/signin">Sign In</a>
+        </p>
+      </div>
     </div>
+
+    {% include "auth/_preview_panel.html" %}
   </div>
 </section>
 {% endblock %}

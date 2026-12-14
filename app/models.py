@@ -28,6 +28,16 @@ def _new_uuid() -> str:
 
 
 BUILTIN_MODULE_DEFINITIONS: list[tuple[str, str]] = [
+    ("idea-customer", "Idea & Customer"),
+    ("market-competitors", "Market & Competitors"),
+    ("business-model", "Business Model"),
+    ("validation-interviews", "Validation & Interviews"),
+    ("mvp-tech-stack", "MVP & Tech Stack"),
+    ("execution-roadmap", "Execution Roadmap"),
+    ("launch-plan", "Launch Plan"),
+]
+
+LEGACY_MODULE_DEFINITIONS: list[tuple[str, str]] = [
     ("startup-idea", "Startup Idea"),
     ("problem-target-customer", "Problem & Target Customer"),
     ("business-model-canvas", "Business Model Canvas"),

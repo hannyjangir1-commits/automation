@@ -1,59 +1,98 @@
-<aside class="p1-app-sidebar p3-project-sidebar" data-workspace-pane="modules" aria-label="Project modules and navigation">
-  <form method="post" action="/chat/new">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit" class="btn btn-primary p1-sidebar-new-btn" data-submit-loading="Starting...">
-      + New conversation
-    </button>
-  </form>
-
-  <nav class="p1-sidebar-nav" aria-label="Workspace top links">
-    <a href="/dashboard" class="p1-sidebar-link">
-      <span aria-hidden="true">⌂</span>
-      <span>Projects &amp; Home</span>
-    </a>
-    <a href="/chat" class="p1-sidebar-link">
-      <span aria-hidden="true">💬</span>
-      <span>Discovery Chat</span>
-    </a>
-    <a
-      href="/projects/{{ project.id }}?module=full-document"
-      class="p1-sidebar-link {{ 'is-active' if workspace.view_mode == 'full-document' else '' }}"
-      {% if workspace.view_mode == 'full-document' %}aria-current="page"{% endif %}
-    >
-      <span aria-hidden="true">📄</span>
-      <span>Full Document ({{ project.modules|length }})</span>
-    </a>
-  </nav>
+{% from "partials/_icons.html" import icon %}
+<div class="app-sidebar-section" data-workspace-pane="modules">
+  <span class="app-sidebar-label">{{ project.title }}</span>
 
   <div class="p3-sidebar-search-box">
-    <label for="p3-module-search" class="p2-sidebar-label">Search modules &amp; content</label>
+    <label for="p3-module-search" class="sr-only">Filter project modules</label>
     <div class="p3-search-input-row">
       <input
         id="p3-module-search"
         type="search"
         class="input p3-search-input"
-        placeholder="Filter modules or text..."
+        placeholder="Filter modules..."
         autocomplete="off"
         data-p3-module-search
       >
-      <button type="button" class="btn btn-sm p3-search-clear" data-p3-search-clear hidden aria-label="Clear search">×</button>
+      <button type="button" class="btn btn-sm p3-search-clear" data-p3-search-clear hidden aria-label="Clear search">
+        {{ icon('close', 13) }}
+      </button>
     </div>
     <p id="p3-search-status" class="p3-search-status" aria-live="polite" hidden></p>
   </div>
+
+  <nav class="app-sidebar-nav" style="margin-bottom:0.55rem;" aria-label="Project overview views">
+    <a
+      href="/projects/{{ project.id }}?module=blueprint"
+      class="app-sidebar-link {{ 'is-active' if workspace.view_mode == 'blueprint' else '' }}"
+      data-p3-check-dirty
+      {% if workspace.view_mode == 'blueprint' %}aria-current="page"{% endif %}
+    >
+      {{ icon('template', 15) }}
+      <span class="app-sidebar-text">Startup Blueprint</span>
+    </a>
+    <a
+      href="/projects/{{ project.id }}?module=full-document"
+      class="app-sidebar-link {{ 'is-active' if workspace.view_mode == 'full-document' else '' }}"
+      data-p3-check-dirty
+      {% if workspace.view_mode == 'full-document' %}aria-current="page"{% endif %}
+    >
+      {{ icon('folder', 15) }}
+      <span class="app-sidebar-text">Full Document ({{ project.modules|length }})</span>
+    </a>
+  </nav>
 
   <div class="p3-stage-list" data-p3-module-nav>
     {% for stage in workspace.stage_groups %}
       <details class="p3-stage-group" open data-p3-stage-group>
         <summary class="p3-stage-summary">
           <span>{{ stage.label }}</span>
-          <small>{{ stage.modules|length }}</small>
+          <small class="mono">{{ stage.modules|length }}</small>
         </summary>
         <ul class="p3-stage-items">
           {% for entry in stage.modules %}
             {% set mod = entry.module %}
+            {% set is_slot_active = workspace.view_mode == 'module' and active_module and (mod.id == active_module.id or (workspace.canonical_slot and entry.canonical_slot == workspace.canonical_slot)) %}
+            <li
+              class="p3-mod-row {{ 'is-active' if is_slot_active else '' }} {{ 'is-outdated' if mod.is_outdated else '' }}"
+              data-p3-mod-item
+              data-p3-search-text="{{ entry.search_blob }}"
+            >
+              <a
+                href="/projects/{{ project.id }}?module={{ mod.slug }}"
+                class="p3-mod-link"
+                data-p3-check-dirty
+                {% if is_slot_active %}aria-current="page"{% endif %}
+              >
+                <span class="p3-mod-num">{{ entry.number }}</span>
+                <span class="p3-mod-title">{{ entry.display_title }}</span>
+              </a>
+              <div class="p3-mod-badges">
+                {% if mod.is_outdated %}
+                  <span class="badge badge-warn" title="Outdated — review and regenerate manually">Needs review</span>
+                {% elif entry.is_placeholder %}
+                  <span class="badge">Empty</span>
+                {% else %}
+                  <span class="badge mono">v{{ mod.current_version_number }}</span>
+                {% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </details>
+    {% endfor %}
+
+    {% if workspace.legacy_archive_mods %}
+      <details class="p3-stage-group p3-legacy-archive-group" data-p3-stage-group>
+        <summary class="p3-stage-summary">
+          <span>Legacy Archive</span>
+          <small class="mono">{{ workspace.legacy_archive_mods|length }}</small>
+        </summary>
+        <ul class="p3-stage-items">
+          {% for entry in workspace.legacy_archive_mods %}
+            {% set mod = entry.module %}
             {% set is_curr = workspace.view_mode == 'module' and active_module and mod.id == active_module.id %}
             <li
-              class="p3-mod-row {{ 'is-active' if is_curr else '' }} {{ 'is-outdated' if mod.is_outdated else '' }}"
+              class="p3-mod-row {{ 'is-active' if is_curr else '' }}"
               data-p3-mod-item
               data-p3-search-text="{{ entry.search_blob }}"
             >
@@ -63,49 +102,45 @@
                 data-p3-check-dirty
                 {% if is_curr %}aria-current="page"{% endif %}
               >
-                <span class="p3-mod-num">{{ entry.number }}</span>
-                <span class="p3-mod-title">{{ mod.title }}</span>
+                <span class="p3-mod-title">{{ entry.display_title }}</span>
               </a>
               <div class="p3-mod-badges">
-                {% if mod.is_custom %}
-                  <span class="badge">Custom</span>
-                {% endif %}
-                {% if mod.is_outdated %}
-                  <span class="badge badge-amber" title="Outdated — review and regenerate manually">Stale</span>
-                  <form method="post" action="/projects/{{ project.id }}/modules/{{ mod.id }}/regenerate" class="p3-inline-regen-form">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button
-                      type="submit"
-                      class="btn btn-sm p3-mini-regen-btn"
-                      title="Regenerate outdated {{ mod.title }} (creates new version)"
-                      aria-label="Regenerate outdated {{ mod.title }}"
-                    >↻</button>
-                  </form>
-                {% elif entry.is_placeholder %}
-                  <span class="badge">Empty</span>
-                {% else %}
-                  <span class="badge">v{{ mod.current_version_number }}</span>
-                {% endif %}
+                <span class="badge mono">v{{ mod.current_version_number }}</span>
               </div>
             </li>
           {% endfor %}
         </ul>
       </details>
-    {% endfor %}
+    {% endif %}
   </div>
 
   <details class="p3-custom-drawer" data-p3-custom-drawer>
-    <summary class="btn btn-secondary btn-sm p3-add-custom-trigger">+ Add Custom Module</summary>
-    <div class="p3-custom-form-card">
+    <summary class="btn btn-sm p3-add-custom-trigger">{{ icon('plus', 14) }} Add Module</summary>
+    <div class="p3-custom-panel">
+      {% if not workspace.has_financial_planning %}
+        <div class="p3-optional-preset-box">
+          <strong>Optional: Financial Planning</strong>
+          <p class="p1-field-sub">Add an illustrative pilot budget and cost estimator.</p>
+          <form method="post" action="/projects/{{ project.id }}/modules/custom" data-loading-form>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="preset" value="financial-planning">
+            <input type="hidden" name="title" value="Financial Planning">
+            <button type="submit" class="btn btn-sm" style="width:100%;" data-submit-loading="Adding...">
+              + Add Financial Planning
+            </button>
+          </form>
+        </div>
+        <hr class="p1-divider" style="margin:0.65rem 0;">
+      {% endif %}
+
       <div class="p3-custom-head">
-        <strong>Text-only Custom Module</strong>
+        <strong>Custom Module</strong>
         <span class="badge">Text-only</span>
       </div>
-      <p class="p1-field-sub">Uses your project knowledge first, with optional public web research fallback.</p>
 
       {% if custom_templates %}
         <div class="p3-saved-templates">
-          <span class="p2-sidebar-label">Saved templates (click to prefill)</span>
+          <span class="app-sidebar-label" style="margin-left:0;">Saved templates</span>
           <div class="p3-template-pills">
             {% for t in custom_templates %}
               <button
@@ -141,35 +176,22 @@
             class="textarea"
             id="custom_prompt"
             name="prompt_instruction"
-            rows="3"
-            placeholder="Optional custom focus or format guidance..."
+            rows="2"
+            placeholder="Optional custom focus..."
           ></textarea>
         </div>
         <label class="p3-check-row">
           <input type="checkbox" name="allow_live_research" value="true" checked>
-          <span>Use live public research fallback if needed</span>
+          <span>Use public research fallback if needed</span>
         </label>
         <label class="p3-check-row">
           <input type="checkbox" name="save_as_template" value="true">
           <span>Save as reusable template</span>
         </label>
         <button type="submit" class="btn btn-primary btn-sm" style="width:100%;" data-submit-loading="Creating...">
-          Create Custom Module
+          Create Module
         </button>
       </form>
     </div>
   </details>
-
-  {% if workspace.recent_threads %}
-    <div class="p2-sidebar-recent">
-      <span class="p2-sidebar-label">Recent chats</span>
-      <ul class="p2-sidebar-thread-list">
-        {% for t in workspace.recent_threads %}
-          <li>
-            <a href="/chat/{{ t.id }}" class="p2-sidebar-thread-link" data-p3-check-dirty>{{ t.title }}</a>
-          </li>
-        {% endfor %}
-      </ul>
-    </div>
-  {% endif %}
-</aside>
+</div>

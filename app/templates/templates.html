@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "partials/_icons.html" import icon %}
+{% block title %}Templates — Venturelume{% endblock %}
+{% block content %}
+<div class="app-content-wrap">
+  <header class="p2-dash-header">
+    <div>
+      <h1>Module Templates</h1>
+      <p class="p2-dash-sub">Add optional modules or reuse custom module briefs across your active projects.</p>
+    </div>
+  </header>
+
+  {% if notice %}
+    <div class="alert alert-success" role="status">{{ notice }}</div>
+  {% endif %}
+  {% if error %}
+    <div class="alert alert-error" role="alert" tabindex="-1" data-autofocus-error="true">{{ error }}</div>
+  {% endif %}
+
+  <section style="margin-bottom:1.75rem;" aria-labelledby="builtin-presets-heading">
+    <h2 id="builtin-presets-heading" class="p2-section-title">Built-in Optional Modules</h2>
+    <div class="grid-2">
+      {% for slug, preset in optional_presets.items() %}
+        <article class="card p2-project-card">
+          <div class="p2-project-card-top">
+            <div>
+              <span class="badge">Built-in Optional</span>
+              <h3 style="margin:0.4rem 0 0;">{{ preset.title }}</h3>
+            </div>
+          </div>
+          <p class="p2-project-liner">{{ preset.description }}</p>
+          {% if working_projects %}
+            <form method="post" action="/projects/{{ working_projects[0].id }}/modules/custom" class="p2-delete-form" data-preset-apply-form>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="preset" value="{{ slug }}">
+              <input type="hidden" name="title" value="">
+              <input type="hidden" name="prompt_instruction" value="">
+              <label for="preset-project-{{ slug }}" class="sr-only">Choose target project</label>
+              <select id="preset-project-{{ slug }}" class="select" style="flex:1 1 180px;" data-preset-target-select>
+                {% for proj in working_projects %}
+                  <option value="/projects/{{ proj.id }}/modules/custom">{{ proj.title }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-primary btn-sm">Add to project</button>
+            </form>
+          {% else %}
+            <p class="p1-field-sub">Create a working project on <a href="/dashboard">Projects</a> first to add this module.</p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section aria-labelledby="saved-templates-heading">
+    <h2 id="saved-templates-heading" class="p2-section-title">Your Saved Custom Templates ({{ custom_templates|length }})</h2>
+    {% if custom_templates %}
+      <div class="grid-2">
+        {% for tmpl in custom_templates %}
+          <article class="card p2-project-card">
+            <div class="p2-project-card-top">
+              <div>
+                <span class="badge">Custom Template</span>
+                <h3 style="margin:0.4rem 0 0;">{{ tmpl.title }}</h3>
+              </div>
+              <details class="p2-card-menu">
+                <summary class="btn btn-sm" aria-label="Manage template {{ tmpl.title }}">{{ icon('more', 14) }}</summary>
+                <div class="p2-card-popover">
+                  <form method="post" action="/templates/{{ tmpl.id }}/delete">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="confirm_delete" value="yes">
+                    <button type="submit" class="p2-menu-item">Delete template</button>
+                  </form>
+                </div>
+              </details>
+            </div>
+            <p class="p2-project-liner">{{ tmpl.prompt_instruction or "Reusable text-only module prompt." }}</p>
+            {% if working_projects %}
+              <form method="post" action="/projects/{{ working_projects[0].id }}/modules/custom" class="p2-delete-form" data-preset-apply-form>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="title" value="{{ tmpl.title }}">
+                <input type="hidden" name="prompt_instruction" value="{{ tmpl.prompt_instruction }}">
+                <label for="tmpl-project-{{ tmpl.id }}" class="sr-only">Choose target project</label>
+                <select id="tmpl-project-{{ tmpl.id }}" class="select" style="flex:1 1 180px;" data-preset-target-select>
+                  {% for proj in working_projects %}
+                    <option value="/projects/{{ proj.id }}/modules/custom">{{ proj.title }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm">Add to project</button>
+              </form>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card">
+        <p class="p1-field-sub" style="margin:0;">
+          No custom templates saved yet. Check <strong>Save as reusable template</strong> when creating a custom module via <strong>+ Add Module</strong> inside any project.
+        </p>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

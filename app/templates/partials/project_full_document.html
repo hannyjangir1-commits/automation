@@ -8,7 +8,7 @@
       </p>
     </div>
     <div class="p3-full-doc-actions">
-      <a href="/projects/{{ project.id }}?module={{ active_module.slug if active_module else 'startup-idea' }}" class="btn btn-sm btn-secondary">
+      <a href="/projects/{{ project.id }}?module={{ active_module.slug if active_module else workspace.default_module_slug }}" class="btn btn-sm btn-secondary">
         ← Back to single module
       </a>
     </div>

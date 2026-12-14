@@ -1,136 +1,148 @@
+{% from "partials/_icons.html" import icon %}
 {% if active_module %}
-  <div class="p3-module-toolbar">
-    <div class="p3-version-bar" aria-label="Module versions">
-      <span class="p3-version-cap">Versions ({{ active_module.versions|length }}/{{ max_versions }} max):</span>
-      <div class="p3-version-pills">
-        {% for ver in active_module.versions %}
-          <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/version/{{ ver.version_number }}" class="nav-inline-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button
-              type="submit"
-              class="btn btn-sm {{ 'btn-secondary' if ver.version_number == displayed_version.version_number else '' }}"
-              data-p3-check-dirty
-              {% if ver.version_number == displayed_version.version_number %}aria-current="true"{% endif %}
-            >
-              v{{ ver.version_number }} ({{ ver.created_at.strftime('%m/%d %H:%M') }})
-            </button>
-          </form>
-        {% endfor %}
-      </div>
-
-      {% if active_module.versions|length > 1 %}
-        <details class="p3-inline-details">
-          <summary class="p3-danger-summary">Delete v{{ displayed_version.version_number }}...</summary>
-          <div class="p3-inline-popover">
-            <p class="p1-field-sub">Deleting v{{ displayed_version.version_number }} compactly renumbers remaining versions (1..k).</p>
-            <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/version/{{ displayed_version.version_number }}/delete">
+  <div class="p3-toolbar-actions">
+    <!-- Compact Version Selector Popover -->
+    <details class="p3-inline-details" id="p3-version-menu">
+      <summary class="btn btn-sm mono" aria-label="Select or manage module versions">
+        v{{ displayed_version.version_number }} ({{ active_module.versions|length }}/{{ max_versions }}) ▾
+      </summary>
+      <div class="p3-inline-popover">
+        <div class="p3-compare-head">
+          <strong>Saved Versions</strong>
+          <span class="badge mono">{{ active_module.versions|length }}/{{ max_versions }} max</span>
+        </div>
+        <div style="display:grid;gap:0.35rem;margin-bottom:0.6rem;">
+          {% for ver in active_module.versions %}
+            <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/version/{{ ver.version_number }}" class="nav-inline-form">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="confirm_delete" value="yes">
-              <button type="submit" class="btn btn-sm btn-danger" data-submit-loading="Deleting...">
-                Confirm Delete &amp; Renumber
+              <button
+                type="submit"
+                class="btn btn-sm {{ 'btn-primary' if ver.version_number == displayed_version.version_number else '' }}"
+                style="width:100%;justify-content:space-between;"
+                data-p3-check-dirty
+                {% if ver.version_number == displayed_version.version_number %}aria-current="true"{% endif %}
+              >
+                <span class="mono">v{{ ver.version_number }}</span>
+                <span style="font-weight:400;font-size:0.76rem;">{{ ver.created_at.strftime('%m/%d %H:%M') }}</span>
               </button>
             </form>
-          </div>
-        </details>
-      {% endif %}
-    </div>
+          {% endfor %}
+        </div>
 
-    <div class="p3-toolbar-actions">
-      {% if active_module.versions|length > 1 %}
-        <details class="p3-inline-details" id="p3-compare-panel" {% if workspace.version_diff and (request.query_params.get('compare_a') or request.query_params.get('compare_b')) %}open{% endif %}>
-          <summary class="btn btn-sm">Compare versions</summary>
-          <div class="p3-compare-card">
-            <div class="p3-compare-head">
-              <strong>Compare Module Versions</strong>
-              <form method="get" action="/projects/{{ project.id }}" class="p3-compare-form">
-                <input type="hidden" name="module" value="{{ active_module.slug }}">
-                <label class="sr-only" for="compare_a">Base version</label>
-                <select class="input p3-compact-select" id="compare_a" name="compare_a">
-                  {% for ver in active_module.versions %}
-                    <option value="{{ ver.version_number }}" {% if workspace.version_diff and ver.version_number == workspace.version_diff.ver_a %}selected{% endif %}>
-                      v{{ ver.version_number }}
-                    </option>
-                  {% endfor %}
-                </select>
-                <span aria-hidden="true">→</span>
-                <label class="sr-only" for="compare_b">Target version</label>
-                <select class="input p3-compact-select" id="compare_b" name="compare_b">
-                  {% for ver in active_module.versions %}
-                    <option value="{{ ver.version_number }}" {% if workspace.version_diff and ver.version_number == workspace.version_diff.ver_b %}selected{% endif %}>
-                      v{{ ver.version_number }}
-                    </option>
-                  {% endfor %}
-                </select>
-                <button type="submit" class="btn btn-sm btn-secondary">Diff</button>
+        {% if active_module.versions|length > 1 %}
+          <details class="p3-inline-details" style="border-top:1px solid var(--border-subtle);padding-top:0.55rem;">
+            <summary class="p3-danger-summary">{{ icon('warning', 13) }} Delete v{{ displayed_version.version_number }}...</summary>
+            <div style="margin-top:0.45rem;">
+              <p class="p1-field-sub">Deleting v{{ displayed_version.version_number }} compactly renumbers remaining versions (1..k).</p>
+              <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/version/{{ displayed_version.version_number }}/delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="confirm_delete" value="yes">
+                <button type="submit" class="btn btn-sm btn-danger" style="width:100%;" data-submit-loading="Deleting...">
+                  Confirm Delete &amp; Renumber
+                </button>
               </form>
             </div>
+          </details>
+        {% endif %}
+      </div>
+    </details>
 
-            {% if workspace.version_diff %}
-              <p class="p1-field-sub">
-                v{{ workspace.version_diff.ver_a }} ({{ workspace.version_diff.ver_a_date }}) vs
-                v{{ workspace.version_diff.ver_b }} ({{ workspace.version_diff.ver_b_date }}) •
-                +{{ workspace.version_diff.added_count }} added / −{{ workspace.version_diff.removed_count }} removed
-              </p>
-              <div class="p3-diff-box" role="region" aria-label="Version line differences">
-                {% if workspace.version_diff.has_changes %}
-                  {% for line in workspace.version_diff.lines %}
-                    <div class="p3-diff-line is-{{ line.kind }}">
-                      <span class="p3-diff-prefix">{{ line.prefix }}</span>
-                      <span>{{ line.text }}</span>
-                    </div>
-                  {% endfor %}
-                {% else %}
-                  <p class="p1-field-sub" style="margin:0;">These two versions currently have identical Markdown text.</p>
-                {% endif %}
-              </div>
-            {% endif %}
-          </div>
-        </details>
-      {% endif %}
-
-      <details class="p3-inline-details p3-regen-disclosure" id="p3-regen-disclosure">
-        <summary class="btn btn-sm btn-primary">
-          ↻ {{ 'Version limit reached (3/3)' if workspace.change_impact.at_limit else 'Generate revised version...' }}
-        </summary>
-        <div class="p3-regen-impact-card">
-          <div class="p3-impact-box">
-            <strong>Change impact before generating</strong>
-            <ul>
-              <li>{{ workspace.change_impact.summary }}</li>
-              <li>{{ workspace.change_impact.downstream_note }}</li>
-              <li>Capacity: {{ workspace.change_impact.current_count }}/{{ max_versions }} used{% if not workspace.change_impact.at_limit %} ({{ workspace.change_impact.remaining_after }} remaining after){% endif %}.</li>
-            </ul>
-          </div>
-
-          {% if workspace.change_impact.at_limit %}
-            <div class="alert alert-error" role="note" style="margin:0;">
-              Maximum {{ max_versions }} versions reached for <strong>{{ active_module.title }}</strong>. Delete an older version first before generating a revised version.
-            </div>
-          {% else %}
-            <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/regenerate" data-p3-regen-form data-p3-check-dirty>
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <div class="form-group">
-                <label class="form-label" for="module-regeneration-brief">Optional focus / revision brief</label>
-                <textarea
-                  class="textarea"
-                  id="module-regeneration-brief"
-                  name="custom_instruction"
-                  rows="2"
-                  maxlength="1500"
-                  placeholder="Optional: specify what should change in v{{ workspace.change_impact.next_version_number }}..."
-                ></textarea>
-              </div>
-              <label class="p3-check-row">
-                <input type="checkbox" name="use_live_research" value="true">
-                <span>Allow public Wikipedia / web research fallback (links stay hidden unless toggled)</span>
-              </label>
-              <button type="submit" class="btn btn-primary btn-sm" data-submit-loading="Generating v{{ workspace.change_impact.next_version_number }}...">
-                Generate revised version (v{{ workspace.change_impact.next_version_number }})
-              </button>
+    {% if active_module.versions|length > 1 %}
+      <details class="p3-inline-details" id="p3-compare-panel" {% if workspace.version_diff and (request.query_params.get('compare_a') or request.query_params.get('compare_b')) %}open{% endif %}>
+        <summary class="btn btn-sm">Compare</summary>
+        <div class="p3-compare-card">
+          <div class="p3-compare-head">
+            <strong>Compare Module Versions</strong>
+            <form method="get" action="/projects/{{ project.id }}" class="p3-compare-form">
+              <input type="hidden" name="module" value="{{ active_module.slug }}">
+              <label class="sr-only" for="compare_a">Base version</label>
+              <select class="select p3-compact-select" id="compare_a" name="compare_a">
+                {% for ver in active_module.versions %}
+                  <option value="{{ ver.version_number }}" {% if workspace.version_diff and ver.version_number == workspace.version_diff.ver_a %}selected{% endif %}>
+                    v{{ ver.version_number }}
+                  </option>
+                {% endfor %}
+              </select>
+              <span aria-hidden="true">→</span>
+              <label class="sr-only" for="compare_b">Target version</label>
+              <select class="select p3-compact-select" id="compare_b" name="compare_b">
+                {% for ver in active_module.versions %}
+                  <option value="{{ ver.version_number }}" {% if workspace.version_diff and ver.version_number == workspace.version_diff.ver_b %}selected{% endif %}>
+                    v{{ ver.version_number }}
+                  </option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-sm btn-primary">Diff</button>
             </form>
+          </div>
+
+          {% if workspace.version_diff %}
+            <p class="p1-field-sub mono" style="font-size:0.76rem;">
+              v{{ workspace.version_diff.ver_a }} ({{ workspace.version_diff.ver_a_date }}) vs
+              v{{ workspace.version_diff.ver_b }} ({{ workspace.version_diff.ver_b_date }}) ·
+              +{{ workspace.version_diff.added_count }} / −{{ workspace.version_diff.removed_count }}
+            </p>
+            <div class="p3-diff-box" role="region" aria-label="Version line differences">
+              {% if workspace.version_diff.has_changes %}
+                {% for line in workspace.version_diff.lines %}
+                  <div class="p3-diff-line is-{{ line.kind }}">
+                    <span class="p3-diff-prefix">{{ line.prefix }}</span>
+                    <span>{{ line.text }}</span>
+                  </div>
+                {% endfor %}
+              {% else %}
+                <p class="p1-field-sub" style="margin:0 0.6rem;">These two versions have identical Markdown text.</p>
+              {% endif %}
+            </div>
           {% endif %}
         </div>
       </details>
-    </div>
+    {% endif %}
+
+    <!-- Revision / Regenerate Popover -->
+    <details class="p3-inline-details p3-regen-disclosure" id="p3-regen-disclosure">
+      <summary class="btn btn-sm btn-primary">
+        {{ icon('refresh', 13) }}
+        <span>{{ 'Limit (3/3)' if workspace.change_impact.at_limit else 'New Revision' }}</span>
+      </summary>
+      <div class="p3-regen-impact-card">
+        <div class="p3-impact-box">
+          <strong>Change impact before generating</strong>
+          <ul>
+            <li>{{ workspace.change_impact.summary }}</li>
+            <li>{{ workspace.change_impact.downstream_note }}</li>
+            <li>Capacity: {{ workspace.change_impact.current_count }}/{{ max_versions }} used{% if not workspace.change_impact.at_limit %} ({{ workspace.change_impact.remaining_after }} remaining after){% endif %}.</li>
+          </ul>
+        </div>
+
+        {% if workspace.change_impact.at_limit %}
+          <div class="alert alert-error" role="note" style="margin:0;">
+            Maximum {{ max_versions }} versions reached for <strong>{{ active_module.title }}</strong>. Delete an older version first.
+          </div>
+        {% else %}
+          <form method="post" action="/projects/{{ project.id }}/modules/{{ active_module.id }}/regenerate" data-p3-regen-form data-p3-check-dirty>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="form-group">
+              <label class="form-label" for="module-regeneration-brief">Optional focus / revision brief</label>
+              <textarea
+                class="textarea"
+                id="module-regeneration-brief"
+                name="custom_instruction"
+                rows="2"
+                maxlength="1500"
+                placeholder="Optional: specify what should change in v{{ workspace.change_impact.next_version_number }}..."
+              ></textarea>
+            </div>
+            <label class="p3-check-row">
+              <input type="checkbox" name="use_live_research" value="true">
+              <span>Allow public web research fallback (links stay hidden unless requested)</span>
+            </label>
+            <button type="submit" class="btn btn-primary btn-sm" style="width:100%;" data-submit-loading="Generating v{{ workspace.change_impact.next_version_number }}...">
+              Generate revised version (v{{ workspace.change_impact.next_version_number }})
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    </details>
   </div>
 {% endif %}

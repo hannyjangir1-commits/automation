@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Page Not Found — Venturelume{% endblock %}
+{% block content %}
+<section class="container p1-error-page" aria-labelledby="not-found-heading">
+  <div class="card p1-error-card">
+    <span class="badge">404</span>
+    <h1 id="not-found-heading">Page not found</h1>
+    <p class="p1-settings-lead">
+      The page or project link you requested could not be found or has moved.
+    </p>
+    <div class="p1-error-actions">
+      <a href="{{ '/dashboard' if user else '/' }}" class="btn btn-primary">
+        {{ 'Go to Dashboard' if user else 'Back to Home' }}
+      </a>
+      {% if not user %}
+        <a href="/auth/signin" class="btn">Sign In</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

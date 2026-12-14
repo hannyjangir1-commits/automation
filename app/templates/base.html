@@ -1,91 +1,237 @@
+{% from "partials/_icons.html" import icon %}
 <!DOCTYPE html>
 <html lang="en" data-theme="{{ theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta name="description" content="{% block meta_description %}Venturelume helps technical students turn college projects into structured, validated startup plans.{% endblock %}">
+  <meta property="og:site_name" content="Venturelume">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{% block og_title %}Venturelume — Turn your project into a startup plan.{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}Guided discovery, 7 structured modules, and interactive execution roadmaps for student founders.{% endblock %}">
+  <meta property="og:url" content="{{ settings.app_base_url.rstrip('/') }}{{ request.url.path }}">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <title>{% block title %}Venturelume — Turn your project into a startup plan.{% endblock %}</title>
-  <link rel="stylesheet" href="/static/css/venturelume.css?v=20261214-p4fix3">
+  <link rel="stylesheet" href="/static/css/venturelume.css?v=20261214-v2">
   <script src="/static/vendor/htmx.min.js" nonce="{{ csp_nonce }}" defer></script>
-  <script src="/static/js/venturelume.js?v=20261214-p4fix3" nonce="{{ csp_nonce }}" defer></script>
+  <script src="/static/js/venturelume.js?v=20261214-v2" nonce="{{ csp_nonce }}" defer></script>
 </head>
 <body class="{{ 'p1-landing-body' if is_landing else ('p1-auth-body' if is_auth else 'p1-app-body') }}">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <header class="site-header {{ 'site-header--landing' if is_landing else ('site-header--auth' if is_auth else 'site-header--app') }}">
-    <div class="container nav-row">
-      <a href="/" class="brand" aria-label="Venturelume home">
-        <span class="vl-logo-mark" aria-hidden="true">
-          <svg viewBox="0 0 28 28" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M23.5 4.5C14.8 4.8 8.2 9.4 6.7 17.8c-.3 1.7-.2 3.3.2 4.7l-2.4 2.4a1.1 1.1 0 1 0 1.6 1.6l2.4-2.4c1.4.4 3 .5 4.7.2C21.6 22.8 25.2 15.2 23.5 4.5Z" fill="var(--vl-emerald)"/>
-            <path d="M9.5 20.5C12.8 16.4 16.5 12.6 20.5 9" stroke="var(--bg-card)" stroke-width="1.6" stroke-linecap="round"/>
-          </svg>
-        </span>
-        <span class="brand-wordmark">Venturelume</span>
-      </a>
 
-      {% if is_landing and not user %}
-        <nav class="nav-center-links" aria-label="Landing sections">
-          <a href="/" class="nav-link is-current">Home</a>
-          <a href="/#how-it-works" class="nav-link">How it works</a>
-          <a href="/#examples" class="nav-link">Examples</a>
-          <a href="/#pricing" class="nav-link">Pricing</a>
-        </nav>
-      {% endif %}
+  {% if is_app_shell %}
+    <div class="app-shell" data-app-shell>
+      <div class="app-mobile-backdrop" data-app-mobile-backdrop hidden></div>
+      <aside class="app-sidebar" aria-label="Workspace navigation" data-app-sidebar>
+        <div class="app-sidebar-top">
+          <a href="/dashboard" class="brand" aria-label="Venturelume Projects">
+            <span class="vl-logo-mark" aria-hidden="true">
+              <svg viewBox="0 0 28 28" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M23.5 4.5C14.8 4.8 8.2 9.4 6.7 17.8c-.3 1.7-.2 3.3.2 4.7l-2.4 2.4a1.1 1.1 0 1 0 1.6 1.6l2.4-2.4c1.4.4 3 .5 4.7.2C21.6 22.8 25.2 15.2 23.5 4.5Z" fill="var(--brand-leaf)"/>
+                <path d="M9.5 20.5C12.8 16.4 16.5 12.6 20.5 9" stroke="var(--bg-sidebar)" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span class="brand-wordmark app-sidebar-text">Venturelume</span>
+          </a>
+          <button type="button" class="app-sidebar-toggle" data-app-sidebar-toggle aria-label="Toggle sidebar" aria-expanded="true" title="Collapse or expand sidebar">
+            {{ icon('sidebar', 16) }}
+          </button>
+        </div>
 
-      <nav class="nav-links" aria-label="Primary navigation">
-        {% if user %}
-          <a href="/dashboard" class="nav-link {{ 'is-current' if request.url.path == '/dashboard' else '' }}">Dashboard</a>
-          <a href="/chat" class="nav-link {{ 'is-current' if request.url.path.startswith('/chat') else '' }}">Start Chat</a>
-          <details class="account-menu" data-tour="account-menu">
-            <summary class="account-trigger" aria-label="Open account menu" title="Account menu">
-              <span class="account-avatar">{{ (user.full_name or user.email or 'B')[:1]|upper }}</span>
-              <span class="account-caret" aria-hidden="true">▾</span>
-            </summary>
-            <div class="account-popover">
-              <strong class="account-popover-name">{{ user.full_name or 'Builder' }}</strong>
-              <small class="account-popover-email">{{ user.email }}</small>
-              <a href="/profile">Profile &amp; settings</a>
-              <a href="/guide?reopen=1">Open onboarding guide</a>
-              <form method="post" action="/auth/signout" class="account-popover-signout">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button type="submit" class="btn btn-sm account-signout-btn">Sign out</button>
-              </form>
-            </div>
-          </details>
-        {% elif is_auth %}
-          <a href="/" class="nav-link">Home</a>
-        {% else %}
-          <a href="/auth/signin" class="nav-link">Log in</a>
-          <a href="/auth/signup" class="btn btn-primary btn-sm">Get started free</a>
-        {% endif %}
-
-        <form method="post" action="/theme" class="nav-inline-form">
+        <form method="post" action="/chat/new">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <input type="hidden" name="theme" value="{{ 'light' if theme == 'dark' else 'dark' }}">
-          <input type="hidden" name="next_url" value="{{ request.url.path }}">
-          <button
-            type="submit"
-            class="theme-toggle-btn"
-            aria-label="Switch to {{ 'light' if theme == 'dark' else 'dark' }} mode"
-            aria-pressed="{{ 'true' if theme == 'dark' else 'false' }}"
-            title="Switch to {{ 'light' if theme == 'dark' else 'dark' }} mode"
-          >
-            <span class="theme-toggle-icon" aria-hidden="true">{{ "☀" if theme == "dark" else "☾" }}</span>
+          <button type="submit" class="btn btn-primary btn-sm app-sidebar-new-btn" data-submit-loading="Starting...">
+            {{ icon('plus', 15) }}
+            <span class="app-sidebar-text">New chat</span>
           </button>
         </form>
-      </nav>
-    </div>
-  </header>
 
-  <main id="main-content">
-    {% block content %}{% endblock %}
-  </main>
+        <button type="button" class="app-search-trigger" data-app-search-open aria-label="Quick search projects and chats">
+          <span class="app-search-trigger-left">
+            {{ icon('search', 14) }}
+            <span class="app-sidebar-text">Search</span>
+          </span>
+          <kbd class="app-kbd" data-app-shortcut-kbd>Ctrl K</kbd>
+        </button>
 
-  <footer class="site-footer">
-    <div class="container footer-row">
-      <span><strong>Venturelume</strong> — Light the path from idea to startup.</span>
-      <span>Built for technical students · Free v1</span>
+        <nav class="app-sidebar-nav" aria-label="Primary workspace sections">
+          <a href="/dashboard" class="app-sidebar-link {{ 'is-active' if request.url.path == '/dashboard' else '' }}" {% if request.url.path == '/dashboard' %}aria-current="page"{% endif %}>
+            {{ icon('folder', 16) }}
+            <span class="app-sidebar-text">Projects</span>
+          </a>
+          <a href="/chat" class="app-sidebar-link {{ 'is-active' if request.url.path.startswith('/chat') else '' }}" {% if request.url.path.startswith('/chat') %}aria-current="page"{% endif %}>
+            {{ icon('chat', 16) }}
+            <span class="app-sidebar-text">Discovery Chat</span>
+          </a>
+          <a href="/templates" class="app-sidebar-link {{ 'is-active' if request.url.path == '/templates' else '' }}" {% if request.url.path == '/templates' %}aria-current="page"{% endif %}>
+            {{ icon('template', 16) }}
+            <span class="app-sidebar-text">Templates</span>
+          </a>
+          <a href="/guide?reopen=1" class="app-sidebar-link {{ 'is-active' if request.url.path == '/guide' else '' }}" {% if request.url.path == '/guide' %}aria-current="page"{% endif %}>
+            {{ icon('guide', 16) }}
+            <span class="app-sidebar-text">Guide</span>
+          </a>
+        </nav>
+
+        {% block sidebar_contextual %}
+          {% if shell_nav and shell_nav.projects %}
+            <div class="app-sidebar-section">
+              <span class="app-sidebar-label">Recent Projects</span>
+              <ul class="app-recent-list">
+                {% for nav_p in shell_nav.projects[:5] %}
+                  <li>
+                    <a
+                      href="/projects/{{ nav_p.id }}"
+                      class="app-recent-link {{ 'is-active' if request.url.path.startswith('/projects/' ~ nav_p.id) else '' }}"
+                    >
+                      <span class="app-recent-title">{{ nav_p.title }}</span>
+                      {% if nav_p.is_pinned %}{{ icon('pin', 12) }}{% endif %}
+                    </a>
+                  </li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+        {% endblock %}
+
+        <div class="app-sidebar-footer">
+          <a href="/profile" class="app-user-card {{ 'is-active' if request.url.path == '/profile' else '' }}" {% if request.url.path == '/profile' %}aria-current="page"{% endif %}>
+            <span class="app-user-avatar" aria-hidden="true">{{ (user.full_name or user.email or 'B')[:1]|upper }}</span>
+            <span class="app-user-meta">
+              <strong>{{ user.full_name or 'Founder' }}</strong>
+              <small>{{ user.email }}</small>
+            </span>
+          </a>
+          <a href="/profile" class="app-sidebar-link {{ 'is-active' if request.url.path == '/profile' else '' }}">
+            {{ icon('settings', 16) }}
+            <span class="app-sidebar-text">Settings</span>
+          </a>
+          <form method="post" action="/auth/signout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="app-sidebar-link" style="width:100%;border:0;background:transparent;cursor:pointer;text-align:left;font:inherit;">
+              {{ icon('logout', 16) }}
+              <span class="app-sidebar-text">Sign out</span>
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      <div class="app-main">
+        <div class="app-mobile-bar">
+          <button type="button" class="btn btn-sm" data-app-mobile-toggle aria-label="Open workspace navigation">
+            {{ icon('menu', 16) }}
+            <span>Menu</span>
+          </button>
+          <a href="/dashboard" class="brand" aria-label="Venturelume Projects">
+            <span class="brand-wordmark">Venturelume</span>
+          </a>
+          <button type="button" class="btn btn-sm" data-app-search-open aria-label="Quick search">
+            {{ icon('search', 15) }}
+          </button>
+        </div>
+
+        <main id="main-content">
+          {% block content %}{% endblock %}
+        </main>
+      </div>
+
+      <!-- Keyboard Quick Search Modal -->
+      <div id="app-search-dialog" class="app-search-dialog" role="dialog" aria-modal="true" aria-labelledby="app-search-title" hidden>
+        <div class="app-search-backdrop" data-app-search-close></div>
+        <div class="app-search-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.55rem;">
+            <strong id="app-search-title">Jump to project or discovery chat</strong>
+            <button type="button" class="btn btn-sm btn-ghost" data-app-search-close aria-label="Close search">{{ icon('close', 15) }}</button>
+          </div>
+          <label for="app-quick-search-input" class="sr-only">Filter projects and chats</label>
+          <input id="app-quick-search-input" type="search" class="input" placeholder="Type a project or thread title..." autocomplete="off" data-app-search-input>
+          <ul class="app-search-results" data-app-search-results>
+            {% if shell_nav %}
+              {% for nav_p in shell_nav.projects %}
+                <li data-search-row data-search-label="{{ nav_p.title|lower }}">
+                  <a href="/projects/{{ nav_p.id }}" class="app-search-item">
+                    <span>{{ nav_p.title }}</span>
+                    <span class="badge">Project</span>
+                  </a>
+                </li>
+              {% endfor %}
+              {% for nav_t in shell_nav.threads %}
+                <li data-search-row data-search-label="{{ nav_t.title|lower }}">
+                  <a href="/chat/{{ nav_t.id }}" class="app-search-item">
+                    <span>{{ nav_t.title }}</span>
+                    <span class="badge">Chat</span>
+                  </a>
+                </li>
+              {% endfor %}
+            {% endif %}
+            <li data-search-row data-search-label="projects dashboard home">
+              <a href="/dashboard" class="app-search-item"><span>All Projects</span><span class="badge">Page</span></a>
+            </li>
+            <li data-search-row data-search-label="templates custom presets">
+              <a href="/templates" class="app-search-item"><span>Module Templates</span><span class="badge">Page</span></a>
+            </li>
+            <li data-search-row data-search-label="settings profile theme appearance export">
+              <a href="/profile" class="app-search-item"><span>Settings &amp; Appearance</span><span class="badge">Page</span></a>
+            </li>
+          </ul>
+        </div>
+      </div>
     </div>
-  </footer>
+  {% else %}
+    <header class="site-header {{ 'site-header--landing' if is_landing else 'site-header--auth' }}">
+      <div class="container nav-row">
+        <a href="/" class="brand" aria-label="Venturelume home">
+          <span class="vl-logo-mark" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M23.5 4.5C14.8 4.8 8.2 9.4 6.7 17.8c-.3 1.7-.2 3.3.2 4.7l-2.4 2.4a1.1 1.1 0 1 0 1.6 1.6l2.4-2.4c1.4.4 3 .5 4.7.2C21.6 22.8 25.2 15.2 23.5 4.5Z" fill="var(--brand-leaf)"/>
+              <path d="M9.5 20.5C12.8 16.4 16.5 12.6 20.5 9" stroke="var(--bg-card)" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-wordmark">Venturelume</span>
+        </a>
+
+        {% if is_landing %}
+          <nav class="nav-center-links" aria-label="Landing sections">
+            <a href="/#how-it-works" class="nav-link">How it works</a>
+            <a href="/#examples" class="nav-link">Examples</a>
+            <a href="/#limits" class="nav-link">Limits</a>
+          </nav>
+        {% endif %}
+
+        <nav class="nav-links" aria-label="Primary navigation">
+          {% if user %}
+            <a href="/dashboard" class="btn btn-primary btn-sm">Open Workspace</a>
+          {% elif is_auth %}
+            <a href="/" class="nav-link">Home</a>
+          {% else %}
+            <a href="/auth/signin" class="nav-link">Log in</a>
+            <a href="/auth/signup" class="btn btn-primary btn-sm">Get started free</a>
+          {% endif %}
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      {{ self.content() }}
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <span><strong>Venturelume</strong> — Light the path from idea to startup.</span>
+        <nav class="footer-links" aria-label="Footer navigation">
+          {% if not user %}
+            <a href="/auth/signin">Sign in</a>
+            <a href="/auth/signup">Create account</a>
+          {% else %}
+            <a href="/dashboard">Workspace</a>
+          {% endif %}
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
+          <a href="/contact">Contact</a>
+        </nav>
+      </div>
+    </footer>
+  {% endif %}
 </body>
 </html>

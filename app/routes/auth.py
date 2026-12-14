@@ -44,6 +44,19 @@ router = APIRouter(prefix="/auth")
 
 _OAUTH_COOKIE = "vl_oauth_tx"
 
+_SIGNIN_ERROR_CODES: dict[str, str] = {
+    "oauth_unconfigured": "That sign-in method is not available right now.",
+    "oauth_cancelled": "Sign-in was cancelled or could not be completed.",
+    "oauth_state": "Your sign-in state expired or was invalid. Please try again.",
+    "oauth_failed": "Unable to complete sign-in. Please use your email and password.",
+    "session_expired": "Your session expired. Please sign in again.",
+}
+
+_SIGNIN_NOTICE_CODES: dict[str, str] = {
+    "password_updated": "Password updated. Please sign in.",  # nosec B105
+    "signed_out_all": "Signed out of all devices.",
+}
+
 
 @router.get("/signup", response_class=HTMLResponse)
 async def signup_page(
@@ -125,7 +138,12 @@ async def signup_submit(
         )
 
     if not delivery_info.get("delivered"):
-        guide_url = "/guide?email_status=failed"
+        email_info = get_email_delivery_status(settings)
+        guide_url = (
+            "/guide"
+            if (not email_info["live_delivery"] and email_info["provider"] != "console")
+            else "/guide?email_status=failed"
+        )
     elif delivery_info.get("provider") == "console":
         guide_url = "/guide?email_status=console"
     else:
@@ -147,10 +165,14 @@ async def signin_page(
 ) -> Response:
     if user is not None:
         return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+    safe_error = _SIGNIN_ERROR_CODES.get(error.strip(), "")
+    safe_notice = _SIGNIN_NOTICE_CODES.get(notice.strip(), "")
     return templates.TemplateResponse(
         request,
         "auth/signin.html",
-        base_template_context(request, settings, None, notice=notice, error=error, form_email=""),
+        base_template_context(
+            request, settings, None, notice=safe_notice, error=safe_error, form_email=""
+        ),
     )
 
 
@@ -324,21 +346,43 @@ async def forgot_password_page(
     request: Request,
     settings: Settings = Depends(get_app_settings),
 ) -> HTMLResponse:
+    email_status = get_email_delivery_status(settings)
+    can_deliver = bool(email_status["live_delivery"] or email_status["provider"] == "console")
     return templates.TemplateResponse(
         request,
         "auth/forgot_password.html",
-        base_template_context(request, settings, None, sent=False),
+        base_template_context(
+            request,
+            settings,
+            None,
+            sent=False,
+            delivery_state="" if can_deliver else "unavailable",
+        ),
     )
 
 
 @router.post("/forgot-password", response_class=HTMLResponse)
 async def forgot_password_submit(
     request: Request,
-    email: str = Form(...),
+    email: str = Form(""),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_app_settings),
 ) -> HTMLResponse:
     await enforce_rate_limit(request, bucket="auth_reset", limit=8, window_seconds=300)
+    if not email.strip():
+        email_status = get_email_delivery_status(settings)
+        can_deliver = bool(email_status["live_delivery"] or email_status["provider"] == "console")
+        return templates.TemplateResponse(
+            request,
+            "auth/forgot_password.html",
+            base_template_context(
+                request,
+                settings,
+                None,
+                sent=False,
+                delivery_state="" if can_deliver else "unavailable",
+            ),
+        )
     delivery_state = await request_password_reset(db, settings, email)
     return templates.TemplateResponse(
         request,
@@ -411,7 +455,7 @@ async def reset_password_submit(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     return RedirectResponse(
-        url="/auth/signin?notice=Password+updated.+Please+sign+in.",
+        url="/auth/signin?notice=password_updated",
         status_code=status.HTTP_303_SEE_OTHER,
     )
 
@@ -423,7 +467,7 @@ async def google_login(
     """Start Google OAuth 2.0 flow with state, nonce, and PKCE S256."""
     if not settings.google_oauth_enabled:
         return RedirectResponse(
-            url="/auth/signin?error=Google+OAuth+is+not+configured+in+environment",
+            url="/auth/signin?error=oauth_unconfigured",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     state = generate_opaque_token(24)
@@ -466,7 +510,7 @@ async def google_callback(
     """Verify Google OAuth state, nonce, and PKCE code_verifier, then create/rotate session."""
     if error or not code or not state:
         return RedirectResponse(
-            url="/auth/signin?error=Google+sign-in+was+cancelled+or+failed",
+            url="/auth/signin?error=oauth_cancelled",
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
@@ -479,7 +523,7 @@ async def google_callback(
     )
     if not tx_data or tx_data.get("state") != state:
         return RedirectResponse(
-            url="/auth/signin?error=Invalid+or+expired+OAuth+state",
+            url="/auth/signin?error=oauth_state",
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
@@ -496,9 +540,9 @@ async def google_callback(
             request=request,
         )
         await ensure_sample_project_for_user(db, user.id)
-    except AuthError as exc:
+    except AuthError:
         return RedirectResponse(
-            url=f"/auth/signin?error={str(exc).replace(' ', '+')}",
+            url="/auth/signin?error=oauth_failed",
             status_code=status.HTTP_303_SEE_OTHER,
         )
 

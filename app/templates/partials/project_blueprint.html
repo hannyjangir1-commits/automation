@@ -1,0 +1,82 @@
+{% set bp = workspace.blueprint %}
+<section class="card p3-module-card p3-blueprint-doc" data-workspace-pane="plan" aria-labelledby="blueprint-heading">
+  <div class="p3-module-header">
+    <div class="p3-module-title-block">
+      <p class="p3-meta-line">
+        Derived Executive Summary · {{ bp.core_completed }}/{{ bp.core_total }} core modules drafted · {{ bp.validation_status }}
+        {% if bp.outdated_count %} · {{ bp.outdated_count }} need review{% endif %}
+      </p>
+      <h1 id="blueprint-heading">{{ project.title }} — Startup Blueprint</h1>
+      <p class="p3-module-sub">
+        Derived executive brief summarizing all 7 core workflow modules. Edit individual modules to update this summary.
+      </p>
+    </div>
+    <div class="p3-toolbar-actions">
+      <a href="/projects/{{ project.id }}/export?fmt=markdown" class="btn btn-sm btn-primary">Export Markdown (.md)</a>
+      <a href="/projects/{{ project.id }}/export?fmt=json" class="btn btn-sm">Export JSON (.json)</a>
+      <a href="/projects/{{ project.id }}?module=full-document" class="btn btn-sm">Full Document</a>
+    </div>
+  </div>
+
+  <div class="p3-blueprint-grid">
+    <div class="p3-blueprint-main">
+      <article class="p3-struct-card">
+        <div class="p3-exec-quote" id="bp-exec">
+          <strong>Executive Summary</strong>
+          <p>{{ bp.executive_summary }}</p>
+        </div>
+
+        <div class="p3-bp-strip">
+          <div><small>Modules Drafted</small><strong class="mono">{{ bp.core_completed }}/{{ bp.core_total }} ({{ bp.core_percent }}%)</strong></div>
+          <div><small>Validation</small><strong>{{ bp.validation_status }}</strong></div>
+          <div><small>Needs review</small><strong class="mono">{{ bp.outdated_count }}</strong></div>
+          <div><small>Next action</small><strong>{{ bp.next_action.title }}</strong></div>
+        </div>
+
+        <h2 id="bp-glance" style="margin:1.1rem 0 0.6rem;font-size:1rem;">The Plan at a Glance (7 Core Modules)</h2>
+        <div class="p3-table-wrap">
+          <table class="p3-table">
+            <thead>
+              <tr><th>Module</th><th>Current Summary</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              {% for row in bp.plan_rows %}
+                <tr>
+                  <th scope="row" style="width:28%;">{{ row.num }} {{ row.label }}</th>
+                  <td>{{ row.value }}</td>
+                  <td style="width:16%;"><a href="/projects/{{ project.id }}?module={{ row.slug }}" class="btn btn-sm">Open</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </div>
+
+    <aside class="p3-blueprint-rail">
+      <div class="p3-struct-card">
+        <strong>Project Snapshot</strong>
+        <dl class="p3-kv-table">
+          <div><dt>Project</dt><dd>{{ project.title }}</dd></div>
+          <div><dt>Status</dt><dd>{{ project.status|title }}</dd></div>
+          <div><dt>Evidence</dt><dd>{{ bp.validation_status }}</dd></div>
+          <div><dt>Updated</dt><dd class="mono">{{ project.updated_at.strftime('%Y-%m-%d') }}</dd></div>
+        </dl>
+      </div>
+
+      {% if workspace.legacy_archive_mods %}
+        <div class="p3-struct-card">
+          <strong>Legacy Archive Notes</strong>
+          <p class="p1-field-sub">Preserved read-accessible modules from earlier plans.</p>
+          <ul class="p3-bullet-list">
+            {% for entry in workspace.legacy_archive_mods %}
+              <li>
+                <a href="/projects/{{ project.id }}?module={{ entry.module.slug }}">{{ entry.display_title }}</a>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    </aside>
+  </div>
+</section>

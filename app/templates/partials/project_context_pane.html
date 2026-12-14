@@ -1,20 +1,21 @@
-<aside class="card p3-context-pane" data-workspace-pane="context" data-context-pane aria-label="Module context conversation and memory">
+{% from "partials/_icons.html" import icon %}
+<aside class="card p3-context-pane" data-workspace-pane="context" data-context-pane aria-label="Ask AI contextual drawer and project memory">
   <div class="p3-context-card">
     <div class="p3-struct-head">
-      <strong>Next recommended action</strong>
-      <span class="badge badge-mint">Guidance</span>
+      <strong>Recommended Next Step</strong>
+      <span class="badge mono">{{ workspace.core_progress.completed }}/{{ workspace.core_progress.total }}</span>
     </div>
     <p class="p3-next-title">{{ workspace.next_action.title }}</p>
     <p class="p1-field-sub">{{ workspace.next_action.reason }}</p>
-    <a href="/projects/{{ project.id }}?module={{ workspace.next_action.target_slug }}" class="btn btn-sm btn-secondary" data-p3-check-dirty>
+    <a href="/projects/{{ project.id }}?module={{ workspace.next_action.target_slug }}" class="btn btn-sm" data-p3-check-dirty>
       {{ workspace.next_action.cta }} <span aria-hidden="true">→</span>
     </a>
   </div>
 
   <div class="p3-context-card">
     <div class="p3-struct-head">
-      <strong>Project Memory Summary</strong>
-      <span class="badge">{{ workspace.memory_facts|length }} item(s)</span>
+      <strong>Project Memory</strong>
+      <span class="badge mono">{{ workspace.memory_facts|length }} item(s)</span>
     </div>
     {% if workspace.memory_facts %}
       <dl class="p3-memory-list">
@@ -26,31 +27,32 @@
         {% endfor %}
       </dl>
     {% else %}
-      <p class="p1-field-sub" style="margin:0;">Add a project summary or convert a discovery chat to populate shared memory.</p>
+      <p class="p1-field-sub" style="margin:0;">Add a project summary or convert a discovery chat to populate project memory.</p>
     {% endif %}
   </div>
 
-  {% if active_module and workspace.view_mode == 'module' %}
+  {% set chat_mod = workspace.chat_target_module %}
+  {% if chat_mod %}
     <div
       class="p3-context-card p3-module-chat-box"
       data-module-chat
-      data-chat-url="/projects/{{ project.id }}/modules/{{ active_module.id }}/chat"
+      data-chat-url="/projects/{{ project.id }}/modules/{{ chat_mod.id }}/chat"
       data-csrf-token="{{ csrf_token }}"
     >
       <div class="module-chat-heading">
         <div>
-          <span class="eyebrow">Module guide</span>
-          <h2>Refine {{ active_module.title }}</h2>
+          <span class="eyebrow">Ask AI</span>
+          <h2>{% if active_module %}Refine {{ active_module.title }}{% else %}Ask about {{ project.title }}{% endif %}</h2>
         </div>
-        <span class="badge">Context</span>
+        {{ icon('chat', 16) }}
       </div>
       <p class="module-chat-intro">
-        Ask questions about <strong>{{ active_module.title }}</strong>. Stored versions stay untouched unless you apply a revision brief.
+        Ask questions about <strong>{{ active_module.title if active_module else project.title }}</strong>. Stored versions stay untouched unless you explicitly apply a revision brief.
       </p>
 
       <div class="module-chat-messages" data-chat-messages aria-live="polite">
         <div class="module-chat-bubble is-assistant">
-          Ask what to clarify, test, or refine in {{ active_module.title }}. Any suggested change waits for your review.
+          Ask what to clarify, test, or refine in {{ active_module.title if active_module else project.title }}. Any suggested change waits for your review.
         </div>
       </div>
 
@@ -60,7 +62,7 @@
       </div>
 
       <form class="module-chat-form" data-module-chat-form>
-        <label class="sr-only" for="module-chat-input">Question about {{ active_module.title }}</label>
+        <label class="sr-only" for="module-chat-input">Ask AI about {{ active_module.title if active_module else project.title }}</label>
         <textarea
           class="textarea"
           id="module-chat-input"
@@ -69,24 +71,17 @@
           rows="3"
           placeholder="e.g. Suggest measurable pass/fail criteria or interview questions..."
         ></textarea>
-        <button class="btn btn-primary btn-sm" type="submit" data-chat-submit>Ask about this module</button>
+        <button class="btn btn-primary btn-sm" type="submit" data-chat-submit>Ask AI</button>
       </form>
 
       <div class="module-chat-apply" data-chat-apply hidden>
         <p data-chat-brief-label></p>
-        <button class="btn btn-secondary btn-sm" type="button" data-chat-apply-button>
+        <button class="btn btn-sm" type="button" data-chat-apply-button>
           Review change impact &amp; apply brief
         </button>
       </div>
     </div>
   {% endif %}
-
-  <div class="p3-context-card p3-privacy-card">
-    <strong>Anonymization tip</strong>
-    <p class="p1-field-sub" style="margin:0.25rem 0 0;">
-      {{ workspace.active_state.anonymization_advice }}
-    </p>
-  </div>
 
   {% if workspace.linked_threads %}
     <div class="p3-context-card">

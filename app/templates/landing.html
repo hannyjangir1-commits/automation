@@ -1,12 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Venturelume — Turn your college project into something bigger.{% endblock %}
+{% from "partials/_icons.html" import icon %}
+{% block title %}Venturelume — Turn your college project into a startup plan.{% endblock %}
 {% block content %}
 <section class="p1-landing-hero">
   <div class="container p1-hero-inner">
     <div class="p1-hero-copy">
       <h1>Your college project could be<br class="p1-h1-break"> something bigger.</h1>
       <p class="p1-hero-sub">
-        Explore your idea with AI and turn it into a practical startup plan.
+        Explore your idea through structured questions and turn it into a practical 7-module startup plan.
       </p>
     </div>
 
@@ -14,61 +15,69 @@
       <form method="post" action="/chat/new" class="p1-prompt-box">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label for="landing-idea-input" class="sr-only">Describe your project or problem</label>
-        <span class="p1-prompt-spark" aria-hidden="true">✦</span>
-        <input
+        <textarea
           id="landing-idea-input"
-          type="text"
-          class="p1-prompt-input"
+          class="p1-prompt-textarea"
+          rows="2"
           data-landing-idea-input="true"
-          placeholder="Describe your project or a problem you keep noticing."
-          autocomplete="off"
-        >
-        <button type="submit" class="btn btn-primary p1-prompt-cta" data-save-landing-idea="true" data-submit-loading="Opening chat...">
-          Explore my idea <span aria-hidden="true">→</span>
-        </button>
+          data-autogrow-textarea="true"
+          placeholder="Describe your course project, technical prototype, or a campus problem you keep noticing..."
+        ></textarea>
+        <div class="p1-prompt-actions">
+          <span class="p1-prompt-hint">Opens directly inside your Discovery Chat workspace.</span>
+          <button type="submit" class="btn btn-primary p1-prompt-cta" data-save-landing-idea="true" data-submit-loading="Opening chat...">
+            Explore my idea <span aria-hidden="true">→</span>
+          </button>
+        </div>
       </form>
     {% else %}
       <div class="p1-prompt-box">
         <label for="landing-idea-input" class="sr-only">Describe your project or problem</label>
-        <span class="p1-prompt-spark" aria-hidden="true">✦</span>
-        <input
+        <textarea
           id="landing-idea-input"
-          type="text"
-          class="p1-prompt-input"
+          class="p1-prompt-textarea"
+          rows="2"
           data-landing-idea-input="true"
-          placeholder="Describe your project or a problem you keep noticing."
-          autocomplete="off"
-        >
-        <a href="/auth/signup" class="btn btn-primary p1-prompt-cta" data-save-landing-idea="true">
-          Explore my idea <span aria-hidden="true">→</span>
-        </a>
+          data-autogrow-textarea="true"
+          placeholder="Describe your course project, technical prototype, or a campus problem you keep noticing..."
+        ></textarea>
+        <div class="p1-prompt-actions">
+          <span class="p1-prompt-hint">Your draft stays saved across sign up and onboarding.</span>
+          <a href="/auth/signup" class="btn btn-primary p1-prompt-cta" data-save-landing-idea="true">
+            Explore my idea <span aria-hidden="true">→</span>
+          </a>
+        </div>
       </div>
     {% endif %}
 
-    <div class="p1-example-row" role="group" aria-label="Try an example">
-      <span class="p1-example-label">Try an example:</span>
+    <div class="p1-example-row" role="group" aria-label="Try an example project">
+      <span class="p1-example-label">Preview an example:</span>
       <button
         type="button"
         class="p1-example-chip is-active"
         data-landing-example="seatscout"
         aria-pressed="true"
       >
-        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-          <path d="M10 17s5-4.4 5-8.5a5 5 0 1 0-10 0C5 12.6 10 17 10 17Z"/>
-          <circle cx="10" cy="8.5" r="1.7"/>
-        </svg>
-        <span>Library seat finder</span>
+        {{ icon('pin', 14) }}
+        <span>SeatScout · Library</span>
       </button>
       <button
         type="button"
         class="p1-example-chip"
-        data-landing-example="skills"
+        data-landing-example="labqueue"
         aria-pressed="false"
       >
-        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-          <path d="M11 2.5L5 11h4.5L8.5 17.5 15 9h-4.5L11 2.5Z" stroke-linejoin="round"/>
-        </svg>
-        <span>Find an idea from my skills</span>
+        {{ icon('template', 14) }}
+        <span>LabQueue · DevTool</span>
+      </button>
+      <button
+        type="button"
+        class="p1-example-chip"
+        data-landing-example="splitlease"
+        aria-pressed="false"
+      >
+        {{ icon('folder', 14) }}
+        <span>SplitLease · Housing</span>
       </button>
     </div>
 
@@ -76,85 +85,69 @@
       <div class="p1-showcase-head">
         <div class="p1-showcase-title-group">
           <span class="p1-project-badge-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M7 11V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v5"/>
-              <path d="M5 13a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3H5v-3Z"/>
-              <path d="M7 16v4M17 16v4" stroke-linecap="round"/>
-            </svg>
+            {{ icon('folder', 20) }}
           </span>
           <div>
             <h2 data-example-title>SeatScout</h2>
-            <p data-example-subtitle>A library seat finder for students on campus.</p>
+            <p data-example-subtitle>A campus library seat finder helping students locate available study desks fast.</p>
           </div>
         </div>
-        <span class="badge badge-mint" data-example-badge>Example project</span>
+        <span class="badge badge-mint" data-example-badge>Sample workspace</span>
       </div>
 
       <div class="p1-showcase-pillars">
         <div class="p1-pillar">
           <div class="p1-pillar-head">
             <span class="p1-pillar-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6">
-                <circle cx="9" cy="8" r="3.2"/>
-                <path d="M3.5 18.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/>
-                <circle cx="16.5" cy="9.5" r="2.2"/>
-                <path d="M16.5 14c2.1 0 3.8 1.5 4 3.8"/>
-              </svg>
+              {{ icon('guide', 24) }}
             </span>
             <div>
-              <small>Customer</small>
-              <strong data-example-customer-title>Regular library users</strong>
+              <small>Target Customer</small>
+              <strong data-example-customer-title>Regular campus library users</strong>
             </div>
           </div>
           <p data-example-customer-body>
-            Students who frequently study at the library and want to quickly find an available seat.
+            Students who walk between floors or buildings during busy weeks looking for quiet seats with outlets.
           </p>
         </div>
 
         <div class="p1-pillar">
           <div class="p1-pillar-head">
             <span class="p1-pillar-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6">
-                <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z"/>
-                <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
-              </svg>
+              {{ icon('template', 24) }}
             </span>
             <div>
-              <small>MVP</small>
+              <small>First MVP</small>
               <strong data-example-mvp-title>One library, QR check-ins</strong>
             </div>
           </div>
           <p data-example-mvp-body>
-            A simple web app for one library, where students check in with a QR code to indicate seat usage and availability.
+            A lightweight mobile web view for a single library where students scan desk QR codes to share seat availability.
           </p>
         </div>
 
         <div class="p1-pillar">
           <div class="p1-pillar-head">
             <span class="p1-pillar-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6">
-                <circle cx="12" cy="12" r="8"/>
-                <circle cx="12" cy="12" r="4"/>
-                <circle cx="12" cy="12" r="1.3" fill="currentColor"/>
-              </svg>
+              {{ icon('chat', 24) }}
             </span>
             <div>
-              <small>Next action</small>
+              <small>Next Step</small>
               <strong data-example-action-title>Interview 15 students</strong>
             </div>
           </div>
           <p data-example-action-body>
-            Talk to 15 library users to understand their seat-finding habits, pain points, and interest in using SeatScout.
+            Talk to 15 library regulars about recent seat searches before writing custom QR software.
           </p>
         </div>
       </div>
 
       <div class="p1-assumptions-bar">
-        <span class="p1-assumptions-label">Assumptions (illustrative):</span>
+        <span class="p1-assumptions-label">Illustrative assumptions (unverified):</span>
         <div class="p1-assumption-pills" data-example-assumptions>
           <span class="p1-assumption-pill">~300 daily library users</span>
-          <span class="p1-assumption-pill">≥60% check-in adoption target</span>
-          <span class="p1-assumption-pill">≥70% usefulness criterion</span>
+          <span class="p1-assumption-pill">≥60% check-in participation goal</span>
+          <span class="p1-assumption-pill">0 interviews logged yet</span>
         </div>
       </div>
     </article>
@@ -164,16 +157,16 @@
 <section id="how-it-works" class="p1-workspace-preview-section" aria-labelledby="preview-section-heading">
   <div class="container p1-landing-section-inner">
     <div class="p1-section-intro">
-      <h2 id="preview-section-heading">Inside the SeatScout workspace</h2>
-      <p>Move from a rough campus idea to validated assumptions, MVP scope, and mobile-ready planning—using real structured modules.</p>
+      <h2 id="preview-section-heading">Inside the <span data-ws-project-name>SeatScout</span> workspace</h2>
+      <p>Move from guided discovery into seven structured planning modules. Select any step below to inspect the live workspace layout.</p>
     </div>
 
     <div class="p1-preview-shell">
       <div class="p1-preview-topbar">
         <div class="p1-preview-crumbs">
-          <span class="p1-preview-brand-mini">SeatScout</span>
+          <span class="p1-preview-brand-mini" data-ws-project-name>SeatScout</span>
           <span aria-hidden="true">/</span>
-          <span data-ws-crumb>Discovery &amp; MVP Scope</span>
+          <span data-ws-crumb>01 Idea &amp; Customer</span>
         </div>
         <div class="p1-preview-tablist" role="tablist" aria-label="Workspace preview views">
           <button
@@ -183,7 +176,6 @@
             role="tab"
             aria-selected="true"
             aria-controls="ws-panel"
-            tabindex="0"
             data-ws-key="chat"
           >
             Discovery Chat
@@ -195,10 +187,9 @@
             role="tab"
             aria-selected="false"
             aria-controls="ws-panel"
-            tabindex="-1"
             data-ws-key="mvp"
           >
-            MVP Scope
+            MVP &amp; Tech Stack
           </button>
           <button
             id="ws-tab-validation"
@@ -207,7 +198,6 @@
             role="tab"
             aria-selected="false"
             aria-controls="ws-panel"
-            tabindex="-1"
             data-ws-key="validation"
           >
             Validation &amp; Roadmap
@@ -216,108 +206,217 @@
       </div>
 
       <div class="p1-preview-grid">
-        <aside class="p1-preview-sidebar" aria-label="SeatScout module sidebar preview">
+        <aside class="p1-preview-sidebar" aria-label="Interactive workspace module preview navigation">
           <div class="p1-sidebar-group-title">Discover</div>
           <ul>
-            <li class="is-highlighted" data-ws-nav="chat">1 Startup Idea</li>
-            <li>2 Problem &amp; Target Customer</li>
-            <li>3 Market Analysis</li>
+            <li><button type="button" class="p1-preview-sidebar-btn is-highlighted" data-ws-nav="chat" data-ws-label="01 Idea &amp; Customer">01 Idea &amp; Customer</button></li>
+            <li><button type="button" class="p1-preview-sidebar-btn" data-ws-nav="market" data-ws-label="02 Market &amp; Competitors">02 Market &amp; Competitors</button></li>
           </ul>
           <div class="p1-sidebar-group-title">Validate</div>
           <ul>
-            <li data-ws-nav="validation">4 Idea Validation</li>
-            <li>5 Customer Interviews</li>
+            <li><button type="button" class="p1-preview-sidebar-btn" data-ws-nav="model" data-ws-label="03 Business Model">03 Business Model</button></li>
+            <li><button type="button" class="p1-preview-sidebar-btn" data-ws-nav="validation" data-ws-label="04 Validation &amp; Interviews">04 Validation &amp; Interviews</button></li>
           </ul>
-          <div class="p1-sidebar-group-title">Build</div>
+          <div class="p1-sidebar-group-title">Build &amp; Launch</div>
           <ul>
-            <li data-ws-nav="mvp">6 MVP Scope</li>
-            <li>7 Technology Stack</li>
-            <li>8 Execution Roadmap</li>
+            <li><button type="button" class="p1-preview-sidebar-btn" data-ws-nav="mvp" data-ws-label="05 MVP &amp; Tech Stack">05 MVP &amp; Tech Stack</button></li>
+            <li><button type="button" class="p1-preview-sidebar-btn" data-ws-nav="roadmap" data-ws-label="06 Execution Roadmap">06 Execution Roadmap</button></li>
+            <li><button type="button" class="p1-preview-sidebar-btn" data-ws-nav="launch" data-ws-label="07 Launch Plan">07 Launch Plan</button></li>
           </ul>
         </aside>
 
         <div id="ws-panel" class="p1-preview-canvas" role="tabpanel" aria-labelledby="ws-tab-chat" tabindex="0">
-          <!-- View 1: Discovery Chat + Mobile Switcher preview -->
+          <!-- View 1: Discovery & Idea -->
           <div class="p1-ws-view" data-ws-view="chat">
             <div class="p1-ws-view-head">
               <div>
-                <h3>SeatScout Discovery Chat</h3>
-                <p>Focused follow-up questions turn a campus observation into structured project knowledge.</p>
+                <h3 data-ws-chat-heading>SeatScout Discovery Chat</h3>
+                <p data-ws-chat-sub>Adaptive questions turn an observation into structured project knowledge.</p>
               </div>
-              <span class="badge badge-mint">Conversation → Project</span>
+              <span class="badge badge-mint">Draft</span>
             </div>
             <div class="p1-ws-chat-thread">
               <div class="p1-ws-msg is-user">
                 <strong>You</strong>
-                <p>I want to build SeatScout—a campus library seat finder so students don’t walk across campus for full rooms.</p>
+                <p data-ws-chat-user>I want to build SeatScout—a campus library seat finder so students don’t walk across campus for full rooms.</p>
               </div>
               <div class="p1-ws-msg is-ai">
                 <strong>Venturelume</strong>
-                <p>Clear starting point. Which campus library would you pilot first, and how would students check if a seat is free without hardware sensors?</p>
+                <p data-ws-chat-ai>Clear starting point. Which campus library would you pilot first, and how would students check seat availability without hardware sensors?</p>
               </div>
-            </div>
-            <div class="p1-ws-mobile-callout">
-              <span>Mobile view (360px):</span> Switch cleanly between <strong>Conversation</strong> and <strong>Plan</strong> tabs without horizontal scroll.
             </div>
           </div>
 
-          <!-- View 2: MVP Scope (matches SeatScout MVP scope planning-8.png) -->
+          <!-- View 2: Market & Competitors -->
+          <div class="p1-ws-view" data-ws-view="market" hidden>
+            <div class="p1-ws-view-head">
+              <div>
+                <h3 data-ws-market-heading>Market &amp; Alternatives</h3>
+                <p>Compare existing student workarounds against your focused pilot positioning.</p>
+              </div>
+              <span class="badge">Assumptions</span>
+            </div>
+            <div class="p1-val-cards">
+              <div class="p1-val-card">
+                <small>Pilot Beachhead</small>
+                <strong data-ws-market-beachhead>Main campus engineering library</strong>
+                <p data-ws-market-note>Start with one high-density building before scaling campus-wide.</p>
+              </div>
+              <div class="p1-val-card">
+                <small>Current Alternative</small>
+                <strong data-ws-market-alt>Group chats &amp; manual floor loops</strong>
+                <p>Zero setup cost for students, but unreliable seat accuracy during peak exam hours.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 3: Business Model -->
+          <div class="p1-ws-view" data-ws-view="model" hidden>
+            <div class="p1-ws-view-head">
+              <div>
+                <h3 data-ws-model-heading>Three-Zone Value Flow</h3>
+                <p>Connect how the product runs, the core user outcome, and sustainable distribution.</p>
+              </div>
+              <span class="badge">Module 03</span>
+            </div>
+            <div class="p1-mvp-columns">
+              <div class="p1-mvp-col">
+                <h4>How We Build</h4>
+                <ul>
+                  <li data-ws-model-build>Lightweight web app + QR desk tags</li>
+                  <li>Zero custom hardware required</li>
+                </ul>
+              </div>
+              <div class="p1-mvp-col">
+                <h4>Core Value</h4>
+                <ul>
+                  <li data-ws-model-value>Live open-seat visibility before walking</li>
+                  <li>Clear quiet &amp; outlet indicators</li>
+                </ul>
+              </div>
+              <div class="p1-mvp-col">
+                <h4>Who We Serve</h4>
+                <ul>
+                  <li data-ws-model-serve>Daily library regulars &amp; campus study groups</li>
+                  <li>Potential campus services partnership later</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 4: Validation & Interviews -->
+          <div class="p1-ws-view" data-ws-view="validation" hidden>
+            <div class="p1-ws-view-head">
+              <div>
+                <h3 data-ws-val-heading>Validation &amp; Interview Plan</h3>
+                <p>Behavioral questions and explicit pass/fail test criteria before writing full code.</p>
+              </div>
+              <span class="badge">0 interviews logged</span>
+            </div>
+            <div class="p1-val-cards">
+              <div class="p1-val-card">
+                <small>Experiment E1 · Problem Check</small>
+                <strong data-ws-val-e1-title>Interview 15 target users</strong>
+                <p data-ws-val-e1-body>Look for concrete recent stories of wasted trips, not hypothetical enthusiasm.</p>
+              </div>
+              <div class="p1-val-card">
+                <small>Experiment E2 · Pilot Trial</small>
+                <strong data-ws-val-e2-title>2-week single-cohort pilot</strong>
+                <p data-ws-val-e2-body>Track repeat check-ins and whether participants keep returning unprompted.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 5: MVP & Tech Stack -->
           <div class="p1-ws-view" data-ws-view="mvp" hidden>
             <div class="p1-ws-view-head">
               <div>
-                <h3>MVP Scope — SeatScout</h3>
-                <p>What to build now for one library pilot, what waits until later, and what stays out of scope.</p>
+                <h3 data-ws-mvp-heading>MVP Scope — SeatScout</h3>
+                <p>Focus on what ships for the initial pilot while explicitly parking non-essential extras.</p>
               </div>
-              <span class="badge">Sample v1</span>
+              <span class="badge badge-mint">Now / Later / Out</span>
             </div>
             <div class="p1-mvp-columns">
               <div class="p1-mvp-col">
                 <h4>Build now</h4>
-                <ul>
+                <ul data-ws-mvp-now>
                   <li>One target library pilot</li>
                   <li>QR seat availability reports</li>
-                  <li>Quiet &amp; charging filters</li>
-                  <li>Freshness timestamp indicator</li>
+                  <li>Quiet &amp; power-outlet filters</li>
                 </ul>
               </div>
               <div class="p1-mvp-col">
                 <h4>Later</h4>
-                <ul>
+                <ul data-ws-mvp-later>
                   <li>Additional campus buildings</li>
-                  <li>Optional quiet-seat alerts</li>
-                  <li>Library staff overview</li>
+                  <li>Quiet-seat alerts</li>
+                  <li>Staff occupancy overview</li>
                 </ul>
               </div>
               <div class="p1-mvp-col">
                 <h4>Out of scope</h4>
-                <ul>
+                <ul data-ws-mvp-out>
                   <li>Physical hardware sensors</li>
-                  <li>Seat reservations / holds</li>
+                  <li>Seat reservations or holds</li>
                   <li>Indoor turn-by-turn routing</li>
                 </ul>
               </div>
             </div>
           </div>
 
-          <!-- View 3: Validation & Roadmap -->
-          <div class="p1-ws-view" data-ws-view="validation" hidden>
+          <!-- View 6: Execution Roadmap -->
+          <div class="p1-ws-view" data-ws-view="roadmap" hidden>
             <div class="p1-ws-view-head">
               <div>
-                <h3>Idea Validation &amp; Pilot Roadmap</h3>
-                <p>Illustrative hypotheses and pass/fail criteria before expanding beyond one library.</p>
+                <h3>Execution Roadmap</h3>
+                <p>Sequence problem discovery, prototype delivery, and your first small-cohort test.</p>
               </div>
-              <span class="badge badge-mint">Assumptions labeled</span>
+              <span class="badge">Module 06</span>
             </div>
             <div class="p1-val-cards">
               <div class="p1-val-card">
-                <small>Experiment E1 · Problem check</small>
-                <strong>Interview 15 library regulars</strong>
-                <p>Success criterion (example): at least 8 describe seat-hunting friction unprompted.</p>
+                <small>Milestone 01</small>
+                <strong>Validate problem &amp; workflow</strong>
+                <p>Complete 15 behavioral interviews and confirm top pain pattern.</p>
               </div>
               <div class="p1-val-card">
-                <small>Experiment E2 · Pilot test</small>
-                <strong>2-week single-library QR trial</strong>
-                <p>Measure report freshness and whether students submit repeat check-ins.</p>
+                <small>Milestone 02</small>
+                <strong data-ws-roadmap-m2>Ship single-cohort MVP</strong>
+                <p>Launch smallest working workflow and observe real usage for two weeks.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 7: Launch Plan -->
+          <div class="p1-ws-view" data-ws-view="launch" hidden>
+            <div class="p1-ws-view-head">
+              <div>
+                <h3>Launch Plan</h3>
+                <p>Roll out to a narrow first cohort before broad campus announcements.</p>
+              </div>
+              <span class="badge">Module 07</span>
+            </div>
+            <div class="p1-mvp-columns">
+              <div class="p1-mvp-col">
+                <h4>Phase 1 · Seed Beta</h4>
+                <ul>
+                  <li>20 early student testers</li>
+                  <li>Collect direct onboarding friction</li>
+                </ul>
+              </div>
+              <div class="p1-mvp-col">
+                <h4>Phase 2 · Pilot Rollout</h4>
+                <ul>
+                  <li data-ws-launch-p2>Focused single-building launch</li>
+                  <li>Track repeat weekly retention</li>
+                </ul>
+              </div>
+              <div class="p1-mvp-col">
+                <h4>Phase 3 · Expand</h4>
+                <ul>
+                  <li>Refine onboarding from pilot feedback</li>
+                  <li>Open to adjacent campus groups</li>
+                </ul>
               </div>
             </div>
           </div>
@@ -327,57 +426,53 @@
   </div>
 </section>
 
-<section id="pricing" class="p1-pricing-section" aria-labelledby="pricing-heading">
+<section id="limits" class="p1-pricing-section" aria-labelledby="limits-heading">
   <div class="container p1-landing-section-inner">
     <div class="p1-section-intro">
-      <h2 id="pricing-heading">Current free v1 limits &amp; provider availability</h2>
-      <p>Venturelume v1 has no paid plans or checkout. Features stay free-tier within explicit workspace caps and configured free AI provider availability.</p>
+      <h2 id="limits-heading">Workspace limits in Venturelume v1</h2>
+      <p>Built for student founders without paid checkout or subscriptions. Work within straightforward workspace limits and export your data anytime.</p>
     </div>
 
     <div class="p1-pricing-card">
       <div class="p1-pricing-header">
         <div>
-          <span class="badge badge-mint">Current Free v1 Plan</span>
-          <h3>Free-tier workspace with explicit limits</h3>
-          <p>AI synthesis and research depend on configured free-tier provider quotas (Gemini free tier primary, with deterministic structured fallbacks if unavailable).</p>
-        </div>
-        <div class="p1-pricing-price" aria-label="No paid subscription in v1">
-          <strong>$0</strong>
-          <span>/ current v1</span>
+          <span class="badge badge-mint">Student Founder Access</span>
+          <h3>Structured discovery, seven planning modules, and full export</h3>
+          <p>Turn rough course builds or campus ideas into clear, editable startup documents with version control.</p>
         </div>
       </div>
 
       <dl class="p1-pricing-limits">
         <div class="p1-pricing-limit-item">
-          <dt>Working &amp; archived projects</dt>
+          <dt>Projects &amp; archiving</dt>
           <dd>Up to 5 active working projects, 3 archived projects, and 2 pinned workspaces.</dd>
         </div>
         <div class="p1-pricing-limit-item">
-          <dt>Startup modules &amp; history</dt>
-          <dd>All 14 structured modules plus custom text modules, with up to 3 saved versions per module.</dd>
+          <dt>Core &amp; custom modules</dt>
+          <dd>7 core workflow modules, optional Financial Planning and custom modules, with up to 3 saved versions per module.</dd>
         </div>
         <div class="p1-pricing-limit-item">
-          <dt>Guided chat &amp; public research</dt>
-          <dd>Adaptive discovery chat, interactive question stepping, and safe public web lookups when needed.</dd>
+          <dt>Discovery &amp; Ask AI</dt>
+          <dd>Adaptive discovery chat, an editable project brief, contextual Ask AI assistance, and a derived Startup Blueprint summary.</dd>
         </div>
         <div class="p1-pricing-limit-item">
-          <dt>Data portability &amp; control</dt>
-          <dd>Full workspace export and permanent account deletion anytime inside Profile settings.</dd>
+          <dt>Export &amp; account control</dt>
+          <dd>Download any project as Markdown or JSON, or export and permanently delete your account inside Settings.</dd>
         </div>
       </dl>
     </div>
 
     <div class="p1-landing-bottom-cta">
       <div>
-        <h2>Ready to map your own idea?</h2>
-        <p>Start with a free guided conversation and turn your project into structured modules you control.</p>
+        <h2>Ready to map your own project?</h2>
+        <p>Start a guided discovery chat or create a structured 7-module workspace in seconds.</p>
       </div>
       <div class="p1-bottom-cta-actions">
         <a href="{{ '/chat' if user else '/auth/signup' }}" class="btn btn-primary btn-large">
-          {{ 'Open workspace' if user else 'Get started free' }} <span aria-hidden="true">→</span>
+          {{ 'Open workspace' if user else 'Create free account' }} <span aria-hidden="true">→</span>
         </a>
         {% if not user %}
-          <a href="/auth/signin" class="btn btn-large">Log in</a>
+          <a href="/auth/signin" class="btn btn-large">Sign in</a>
         {% endif %}
       </div>
     </div>

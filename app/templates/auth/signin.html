@@ -1,81 +1,91 @@
 {% extends "base.html" %}
+{% from "partials/_icons.html" import icon %}
 {% block title %}Sign In — Venturelume{% endblock %}
 {% block content %}
-<section class="p1-auth-shell">
-  <div class="p1-auth-wave p1-auth-wave--left" aria-hidden="true"></div>
-  <div class="p1-auth-wave p1-auth-wave--right" aria-hidden="true"></div>
+<section class="auth-split-shell">
+  <div class="container auth-split-grid">
+    <div class="auth-form-col">
+      <div class="p1-auth-card">
+        <h1>Sign In</h1>
+        <p class="p1-auth-sub">Continue inside your Venturelume startup workspace.</p>
 
-  <div class="container p1-auth-center">
-    <div class="p1-auth-card">
-      <h1>Sign In</h1>
-      <p class="p1-auth-sub">Welcome back to Venturelume.</p>
+        {% if notice %}
+          <div class="alert alert-success" role="status">{{ notice }}</div>
+        {% endif %}
+        {% if error %}
+          <div class="alert alert-error" role="alert" tabindex="-1" data-autofocus-error="true">{{ error }}</div>
+        {% endif %}
 
-      {% if notice %}
-        <div class="alert alert-success" role="status">{{ notice }}</div>
-      {% endif %}
-      {% if error %}
-        <div class="alert alert-error" role="alert" tabindex="-1" data-autofocus-error="true">{{ error }}</div>
-      {% endif %}
+        <form method="post" action="/auth/signin" class="p1-auth-form" data-loading-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-      <form method="post" action="/auth/signin" class="p1-auth-form" data-loading-form>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-        <div class="form-group">
-          <label class="form-label" for="email">Email</label>
-          <input
-            class="input"
-            id="email"
-            name="email"
-            type="email"
-            required
-            value="{{ form_email }}"
-            autocomplete="email"
-            spellcheck="false"
-            autocapitalize="none"
-            placeholder="you@university.edu"
-          >
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="password">Password</label>
-          <div class="p1-pw-wrap">
+          <div class="form-group">
+            <label class="form-label" for="email">Email</label>
             <input
-              class="input p1-pw-input"
-              id="password"
-              name="password"
-              type="password"
+              class="input"
+              id="email"
+              name="email"
+              type="email"
               required
-              autocomplete="current-password"
-              placeholder="Enter your password"
+              value="{{ form_email }}"
+              autocomplete="email"
+              spellcheck="false"
+              autocapitalize="none"
+              placeholder="founder@example.com"
             >
-            <button
-              type="button"
-              class="p1-pw-toggle"
-              data-toggle-password="password"
-              aria-label="Show password"
-              aria-pressed="false"
-            >
-              Show
-            </button>
           </div>
+
+          <div class="form-group">
+            <label class="form-label" for="password">Password</label>
+            <div class="p1-pw-wrap">
+              <input
+                class="input p1-pw-input"
+                id="password"
+                name="password"
+                type="password"
+                required
+                autocomplete="current-password"
+                placeholder="Enter your password"
+              >
+              <button
+                type="button"
+                class="p1-pw-toggle"
+                data-toggle-password="password"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <span data-pw-icon-show>{{ icon('eye', 16) }}</span>
+                <span data-pw-icon-hide hidden>{{ icon('eye-off', 16) }}</span>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-large p1-auth-submit" data-submit-loading="Signing in...">
+            Sign In
+          </button>
+        </form>
+
+        {% if settings.google_oauth_enabled %}
+          <div class="p1-auth-divider"><span>or</span></div>
+          <a href="/auth/google/login" class="btn p1-auth-oauth">Continue with Google</a>
+        {% endif %}
+
+        <div class="p1-auth-links">
+          {% if email_delivery_available %}
+            <a href="/auth/forgot-password">Forgot password?</a>
+            <span aria-hidden="true">·</span>
+          {% endif %}
+          <a href="/auth/signup">Create account</a>
         </div>
-
-        <button type="submit" class="btn btn-primary btn-large p1-auth-submit" data-submit-loading="Signing in...">
-          Sign In
-        </button>
-      </form>
-
-      {% if settings.google_oauth_enabled %}
-        <div class="p1-auth-divider"><span>or</span></div>
-        <a href="/auth/google/login" class="btn p1-auth-oauth">Continue with Google</a>
-      {% endif %}
-
-      <div class="p1-auth-links">
-        <a href="/auth/forgot-password">Forgot password?</a>
-        <span class="p1-auth-sep" aria-hidden="true">|</span>
-        <a href="/auth/signup">Create account</a>
+        {% if not email_delivery_available %}
+          <p class="p1-field-sub" style="margin:0.65rem 0 0;text-align:center;">
+            Email password reset is currently unavailable while email delivery is turned off.
+          </p>
+        {% endif %}
       </div>
     </div>
+
+    {% include "auth/_preview_panel.html" %}
   </div>
 </section>
 {% endblock %}
